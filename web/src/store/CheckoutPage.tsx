@@ -16,7 +16,8 @@ const PAYMENT_METHODS = [
   ['zelle', 'Zelle'],
   ['punto', 'Punto de venta en la entrega'],
 ] as const
-type PaymentMethod = (typeof PAYMENT_METHODS)[number][0]
+// «online»: Pago Móvil que se confirma solo con R4. El resto se coordina por WhatsApp.
+type PaymentMethod = (typeof PAYMENT_METHODS)[number][0] | 'online'
 
 /** Entrega, datos y forma de pago en una sola pantalla. El pedido sale por WhatsApp. */
 export default function CheckoutPage() {
@@ -29,7 +30,8 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState(saved?.phone ?? '')
   const [cedula, setCedula] = useState(saved?.cedula ?? '')
   const [remember, setRemember] = useState(true)
-  const [payment, setPayment] = useState<PaymentMethod>('pago_movil')
+  const [payment, setPayment] = useState<PaymentMethod>(store.online_payment ? 'online' : 'pago_movil')
+  const online = payment === 'online'
   const [notes, setNotes] = useState('')
 
   const canAsap = store.is_open
@@ -81,6 +83,10 @@ export default function CheckoutPage() {
       )
       return
     }
+    if (online && !cedula.trim()) {
+      setSubmitError('Escribe la cédula de quien paga: con ella confirmamos tu pago solos.')
+      return
+    }
     setSubmitting(true)
     try {
       const order = await api<{ id: string }>(`/api/public/stores/${encodeURIComponent(slug)}/orders`, {
@@ -92,14 +98,15 @@ export default function CheckoutPage() {
           scheduled_for: when === 'scheduled' ? slot : null,
           coupon_code: quote?.coupon_code ?? null,
           items: draftItems(cart.lines),
-          payment_method: payment,
+          payment_method: online ? 'pago_movil' : payment,
+          send_via: online ? 'pasarela' : 'whatsapp',
           notes: notes || null,
           customer: { name, phone, cedula: cedula || null },
         }),
       })
       placed.current = true
       setSaved(remember ? { name, phone, cedula } : null)
-      navigate(`${base}/pedido/${order.id}`, { state: { justPlaced: true } })
+      navigate(online ? `${base}/pago/${order.id}` : `${base}/pedido/${order.id}`, { state: { justPlaced: true } })
       cart.update(() => [])
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'No pudimos enviar tu pedido. Intenta de nuevo.')
@@ -261,7 +268,8 @@ export default function CheckoutPage() {
           </label>
           <label className="field">
             <span>
-              Cédula <span className="optional">(opcional)</span>
+              {online ? 'Cédula de quien paga' : 'Cédula'}{' '}
+              {!online && <span className="optional">(opcional)</span>}
             </span>
             <input
               inputMode="text"
@@ -282,6 +290,17 @@ export default function CheckoutPage() {
           <h2>¿Cómo vas a pagar?</h2>
           <fieldset className="choice-list">
             <legend className="visually-hidden">Forma de pago</legend>
+            {store.online_payment && (
+              <label className={`choice choice-featured ${online ? 'selected' : ''}`}>
+                <input type="radio" name="payment" checked={online} onChange={() => setPayment('online')} />
+                <span className="choice-main">
+                  Pago Móvil
+                  <small>Se confirma solo, sin enviar capture</small>
+                </span>
+                <span className="badge-fast">Al instante</span>
+              </label>
+            )}
+            {store.online_payment && <p className="hint choice-divider">O coordina el pago por WhatsApp:</p>}
             {PAYMENT_METHODS.map(([value, label]) => (
               <label key={value} className={`choice ${payment === value ? 'selected' : ''}`}>
                 <input type="radio" name="payment" checked={payment === value} onChange={() => setPayment(value)} />
@@ -289,7 +308,7 @@ export default function CheckoutPage() {
               </label>
             ))}
           </fieldset>
-          <p className="hint">Coordinas el pago con {store.name} por WhatsApp.</p>
+          {!online && <p className="hint">Coordinas el pago con {store.name} por WhatsApp.</p>}
           <label className="field">
             <span>
               Comentario <span className="optional">(opcional)</span>
@@ -322,8 +341,10 @@ export default function CheckoutPage() {
         )}
 
         <div className="bottom-action">
-          <button className="btn btn-wa big" disabled={submitting}>
-            {submitting ? 'Enviando…' : `Enviar pedido por WhatsApp · ${usd(quote?.total_usd_cents ?? cart.totalUsdCents)}`}
+          <button className={`btn big ${online ? 'btn-brand' : 'btn-wa'}`} disabled={submitting}>
+            {submitting
+              ? 'Enviando…'
+              : `${online ? 'Ir a pagar' : 'Enviar pedido por WhatsApp'} · ${usd(quote?.total_usd_cents ?? cart.totalUsdCents)}`}
           </button>
         </div>
       </form>

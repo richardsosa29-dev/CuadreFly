@@ -6,12 +6,15 @@ Los menús son de relleno hasta tener los menús reales de los restaurantes.
 """
 
 import asyncio
+import secrets
+import uuid
 from datetime import datetime, time
 from decimal import Decimal
 
 from sqlalchemy import delete, select
 
 from .config import settings
+from .crypto import encrypt, token_hash
 from .db import SessionLocal
 from .hours import TZ
 from .models import (
@@ -24,6 +27,7 @@ from .models import (
     Option,
     OptionGroup,
     Product,
+    R4Credentials,
     Tenant,
     User,
 )
@@ -48,6 +52,9 @@ LA_ESQUINA = {
     "city": "Caracas",
     "plan": "pro",
     "payment_mode": "r4",
+    "rif": "J-40123456-7",
+    # Conectada al simulador de R4 (tokens de mentira generados en cada seed).
+    "r4_phone": "584120000001",
     "prep_minutes": 20,
     "min_order_usd_cents": 500,
     "free_delivery_from_usd_cents": 2500,
@@ -181,10 +188,25 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
         prep_minutes=data["prep_minutes"],
         min_order_usd_cents=data["min_order_usd_cents"],
         free_delivery_from_usd_cents=data["free_delivery_from_usd_cents"],
+        rif=data.get("rif"),
     )
     session.add(tenant)
     await session.flush()
     tid = tenant.id
+
+    if data.get("r4_phone"):
+        uuid_token = str(uuid.uuid4())
+        session.add(
+            R4Credentials(
+                tenant_id=tid,
+                environment="simulator",
+                commerce_token_enc=encrypt(secrets.token_hex(32)),
+                uuid_token_enc=encrypt(uuid_token),
+                uuid_token_hash=token_hash(uuid_token),
+                commerce_phone=data["r4_phone"],
+                commerce_rif=data.get("rif"),
+            )
+        )
 
     for i, (name, fee, eta) in enumerate(data["zones"]):
         session.add(DeliveryZone(tenant_id=tid, name=name, fee_usd_cents=_cents(fee), eta_minutes=eta, position=i))

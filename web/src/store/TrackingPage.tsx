@@ -7,7 +7,20 @@ import { WhatsAppIcon } from './StorePage'
 import { useStore } from './StoreContext'
 import type { QuoteLine } from './useQuote'
 
-type OrderView = {
+export type PaymentInfo = {
+  status: 'pending' | 'confirmed'
+  amount_bs_cents: number
+  rate: string
+  locked_until: string | null
+  expired: boolean
+  bank_label: string
+  commerce_phone: string
+  rif: string | null
+  payer_cedula: string | null
+  reference: string | null
+}
+
+export type OrderView = {
   id: string
   number: number
   status: string
@@ -27,6 +40,7 @@ type OrderView = {
   customer_name: string
   payment_label: string
   whatsapp_url: string | null
+  payment: PaymentInfo | null
 }
 
 const POLL_MS = 15_000
@@ -115,6 +129,18 @@ export default function TrackingPage() {
               <WhatsAppIcon size={22} /> Enviar por WhatsApp
             </a>
           </section>
+        )}
+
+        {order.status === 'pending_payment' && order.payment && (
+          <div className="notice notice-closed" role="status">
+            <strong>Falta tu pago.</strong> El pedido pasa a la cocina apenas recibamos tu Pago Móvil.{' '}
+            <Link to={`${base}/pago/${order.id}`}>Ir a pagar</Link>
+          </div>
+        )}
+        {order.payment?.status === 'confirmed' && (
+          <div className="notice notice-ok" role="status">
+            <strong>Pago confirmado.</strong> Ref. {order.payment.reference}
+          </div>
         )}
 
         <section className="card-section">

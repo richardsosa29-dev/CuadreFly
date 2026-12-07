@@ -83,6 +83,8 @@ class OrderCreate(OrderDraft):
     customer: CustomerIn
     payment_method: PaymentMethod
     notes: str | None = Field(default=None, max_length=300)
+    # pasarela: Pago Móvil conciliado con R4 · whatsapp: el pedido sale por chat y el pago se coordina ahí
+    send_via: Literal["pasarela", "whatsapp"] = "whatsapp"
 
 
 def normalize_phone(raw: str) -> str | None:

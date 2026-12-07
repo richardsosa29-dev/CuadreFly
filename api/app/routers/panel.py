@@ -8,8 +8,9 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 
+from .. import events
 from ..hours import TZ, format_when
-from ..models import Category, DeliveryZone, Order, Product
+from ..models import Category, DeliveryZone, Order, Payment, Product
 from ..orders import PAYMENT_LABELS, format_phone
 from ..tenancy import PanelTenant
 
@@ -126,8 +127,57 @@ async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -
         raise HTTPException(status.HTTP_409_CONFLICT, "Un pedido de pick-up no sale en camino.")
     order.status = data.status
     await ctx.session.commit()
+    await events.publish(ctx.tenant_id, "order.updated", order_id=str(order.id), status=order.status)
     zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
     return _order(order, zones)
+
+
+# --- Pagos -------------------------------------------------------------------------
+
+
+class PanelPayment(BaseModel):
+    id: uuid.UUID
+    method: str
+    status: str
+    amount_bs_cents: int
+    payer_cedula: str | None
+    payer_phone: str | None
+    payer_bank: str | None
+    reference: str | None
+    received_at: datetime
+    order_id: uuid.UUID | None
+    order_number: int | None
+
+
+@router.get("/payments", response_model=list[PanelPayment])
+async def payments(ctx: PanelTenant) -> list[PanelPayment]:
+    """Movimientos de hoy, más los pagos sin pedido que sigan pendientes de días anteriores."""
+    start_of_day = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = (
+        await ctx.session.execute(
+            ctx.select(Payment, Order.number)
+            .outerjoin(Order, Order.id == Payment.order_id)
+            .where(or_(Payment.received_at >= start_of_day, Payment.status == "unmatched"))
+            .order_by(Payment.received_at.desc())
+            .limit(300)
+        )
+    ).all()
+    return [
+        PanelPayment(
+            id=p.id,
+            method=p.method,
+            status=p.status,
+            amount_bs_cents=p.amount_bs_cents,
+            payer_cedula=p.payer_cedula,
+            payer_phone=format_phone(p.payer_phone) if p.payer_phone else None,
+            payer_bank=p.payer_bank,
+            reference=p.reference,
+            received_at=p.received_at,
+            order_id=p.order_id,
+            order_number=number,
+        )
+        for p, number in rows
+    ]
 
 
 def _order(o: Order, zones: dict[uuid.UUID, str]) -> PanelOrder:

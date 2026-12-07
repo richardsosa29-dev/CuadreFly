@@ -4,6 +4,7 @@ import { api, ApiError, session } from '../lib/api'
 import type { Me } from '../lib/types'
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
+import PaymentsPanel from './PaymentsPanel'
 
 export default function PanelApp() {
   const [me, setMe] = useState<Me | null>(null)
@@ -134,10 +135,12 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <NavLink end to={`/panel/${slug}`}>
           Pedidos
         </NavLink>
+        <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>
         <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
       </nav>
       <Routes>
         <Route index element={<OrdersBoard slug={slug} />} />
+        <Route path="pagos" element={<PaymentsPanel slug={slug} />} />
         <Route path="menu" element={<MenuEditor slug={slug} />} />
       </Routes>
     </main>

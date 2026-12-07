@@ -1,4 +1,5 @@
 import { Link, Route, Routes, useParams } from 'react-router-dom'
+import DevBank from './DevBank'
 import PanelApp from './panel/PanelApp'
 import StoreApp from './store/StoreApp'
 
@@ -25,6 +26,7 @@ export default function App() {
         <>
           {/* Respaldo por ruta, para la URL temporal del túnel que no admite subdominios. */}
           <Route path="/t/:slug/*" element={<StoreFromPath />} />
+          <Route path="/banco" element={<DevBank />} />
           <Route path="*" element={<DevIndex />} />
         </>
       )}
@@ -55,6 +57,9 @@ function DevIndex() {
       </ul>
       <p>
         <Link to="/panel">Panel del restaurante</Link>
+      </p>
+      <p>
+        <Link to="/banco">Banco simulado (R4)</Link>
       </p>
     </main>
   )

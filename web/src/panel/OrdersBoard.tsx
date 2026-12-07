@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { bs, usd } from '../lib/format'
+import { useLiveEvents } from './useLiveEvents'
 
 type PanelOrder = {
   id: string
@@ -22,8 +23,8 @@ type PanelOrder = {
   items: { name: string; quantity: number; options: string[]; note: string | null }[]
 }
 
-// Por ahora se consulta cada pocos segundos; el aviso al instante llega con los WebSockets.
-const POLL_MS = 8_000
+// El aviso llega al instante por WebSocket; esta consulta es solo el respaldo si la conexión se cae.
+const POLL_MS = 30_000
 const LATE_MINUTES = 30
 const SCHEDULED_AHEAD_MIN = 60
 
@@ -61,12 +62,14 @@ export default function OrdersBoard({ slug }: { slug: string }) {
   const [now, setNow] = useState(() => Date.now())
   const seen = useRef<Set<string> | null>(null)
   const audio = useRef<AudioContext | null>(null)
+  const liveRef = useRef(false)
 
   const load = useCallback(async () => {
     try {
       const list = await api<PanelOrder[]>(`/api/panel/${encodeURIComponent(slug)}/orders`, { auth: true })
-      const ids = new Set(list.map((o) => o.id))
-      if (seen.current && list.some((o) => !seen.current!.has(o.id) && o.status === 'new')) ring(audio.current)
+      const ids = new Set(list.filter((o) => o.status !== 'pending_payment').map((o) => o.id))
+      // Sin conexión en vivo, el sonido sale al detectar un pedido nuevo en la consulta de respaldo.
+      if (!liveRef.current && seen.current && [...ids].some((id) => !seen.current!.has(id))) ring(audio.current)
       seen.current = ids
       setOrders(list)
       setNow(Date.now())
@@ -75,6 +78,12 @@ export default function OrdersBoard({ slug }: { slug: string }) {
       setError(e instanceof ApiError ? e.message : 'No pudimos cargar los pedidos.')
     }
   }, [slug])
+
+  const live = useLiveEvents(slug, (event) => {
+    if (event.type === 'order.new' || event.type === 'order.paid') ring(audio.current)
+    if (event.type.startsWith('order.') || event.type === 'hello') load()
+  })
+  liveRef.current = live
 
   useEffect(() => {
     load()
@@ -111,7 +120,12 @@ export default function OrdersBoard({ slug }: { slug: string }) {
   return (
     <section className="orders">
       <div className="menu-editor-head">
-        <h2>Pedidos</h2>
+        <h2>
+          Pedidos{' '}
+          <span className={`live-dot ${live ? 'on' : ''}`} title={live ? 'Conectado en vivo' : 'Reconectando…'}>
+            {live ? 'En vivo' : 'Reconectando…'}
+          </span>
+        </h2>
         <button className={`btn ${soundOn ? 'btn-ghost' : 'btn-primary'}`} onClick={enableSound} disabled={soundOn}>
           {soundOn ? 'Sonido activo' : 'Activar sonido'}
         </button>
@@ -166,6 +180,7 @@ function OrderCard({ order: o, now, onMove }: { order: PanelOrder; now: number; 
         <strong>#{o.number}</strong>
         <span className={`pill pill-${o.fulfillment}`}>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span>
         {o.channel === 'whatsapp' && <span className="pill">WhatsApp</span>}
+        {o.channel === 'web' && <span className="pill pill-paid">Pagado</span>}
         <span className="order-age">{late ? `Atrasado ${minutes} min` : o.scheduled_for ? o.when_label : `hace ${Math.max(0, minutes)} min`}</span>
       </header>
       <ul className="order-items">

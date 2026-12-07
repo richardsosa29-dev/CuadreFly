@@ -18,6 +18,13 @@ class Settings(BaseSettings):
 
     # simulator | sandbox | production
     r4_mode: str = "simulator"
+    # IP desde las que R4 envía avisos. En modo simulador no se filtra.
+    r4_allowed_ips: list[str] = ["45.175.213.98", "200.74.203.91", "204.199.249.3"]
+    # Minutos de gracia después de vencer la tasa para aceptar un pago con el monto anterior.
+    r4_match_grace_minutes: int = 5
+
+    # Llave Fernet para cifrar credenciales en reposo. Esta es solo para desarrollo local.
+    credentials_key: str = "OzdcKo4j2S0FstoIQ25IHwlvW_YPuQO90ojJ_fVXvuo="
 
     seed_password: str = "demo-cuadre-2026"
 

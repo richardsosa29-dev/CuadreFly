@@ -14,7 +14,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db import get_session
-from .models import Membership, Tenant
+from .models import Membership, Tenant, User
 from .security import CurrentUser
 
 T = TypeVar("T")
@@ -66,14 +66,11 @@ async def public_tenant(
     return TenantContext(tenant=tenant, session=session)
 
 
-async def panel_tenant(
-    slug: Annotated[str, Path(max_length=63)],
-    user: CurrentUser,
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> TenantContext:
+async def panel_context(session: AsyncSession, user: User, slug: str) -> TenantContext | None:
+    """El comercio, si el usuario tiene acceso a su panel; None en otro caso."""
     tenant = await _tenant_by_slug(session, slug)
     if tenant is None:
-        raise STORE_NOT_FOUND
+        return None
     if user.is_superadmin:
         return TenantContext(tenant=tenant, session=session, role="superadmin")
     membership = (
@@ -82,8 +79,19 @@ async def panel_tenant(
         )
     ).scalar_one_or_none()
     if membership is None:
-        raise STORE_NOT_FOUND
+        return None
     return TenantContext(tenant=tenant, session=session, role=membership.role)
+
+
+async def panel_tenant(
+    slug: Annotated[str, Path(max_length=63)],
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TenantContext:
+    ctx = await panel_context(session, user, slug)
+    if ctx is None:
+        raise STORE_NOT_FOUND
+    return ctx
 
 
 PublicTenant = Annotated[TenantContext, Depends(public_tenant)]

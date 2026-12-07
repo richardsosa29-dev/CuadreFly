@@ -6,8 +6,9 @@ from datetime import date, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from ..config import settings
 from ..hours import TZ, store_status
-from ..models import BusinessHours, Category, DeliveryZone, Product
+from ..models import BusinessHours, Category, DeliveryZone, Product, R4Credentials
 from ..money import usd_to_bs_cents
 from ..rates import current_rate, rate_str
 from ..tenancy import PublicTenant
@@ -50,6 +51,10 @@ class StoreOut(BaseModel):
     next_open_at: datetime | None
     closed_message: str | None
     zones: list[ZoneOut]
+    # Cobro en línea con Pago Móvil conciliado (R4 conectado).
+    online_payment: bool
+    # Demo: muestra el botón para simular el pago desde el banco.
+    payment_simulator: bool
 
 
 class ProductCard(BaseModel):
@@ -115,6 +120,8 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
         await s.execute(ctx.select(Category).where(Category.is_active).order_by(Category.position))
     ).scalars().all()
     products = (await s.execute(ctx.select(Product).order_by(Product.position))).scalars().all()
+    r4 = (await s.execute(ctx.select(R4Credentials))).scalar_one_or_none()
+    online = t.payment_mode == "r4" and r4 is not None
 
     by_cat: dict[uuid.UUID, list[ProductCard]] = {c.id: [] for c in categories}
     for p in products:
@@ -153,6 +160,8 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
                 )
                 for z in zones
             ],
+            online_payment=online,
+            payment_simulator=online and settings.r4_mode == "simulator" and r4.environment == "simulator",
         ),
         rate=RateOut(value=rate_str(rate.rate), day=rate.day),
         categories=[CategoryOut(id=c.id, name=c.name, products=by_cat[c.id]) for c in categories if by_cat[c.id]],

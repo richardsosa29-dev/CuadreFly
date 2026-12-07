@@ -38,19 +38,24 @@ _UNAUTHORIZED = HTTPException(
 )
 
 
+async def user_from_token(session: AsyncSession, token: str) -> User | None:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[_ALGO])
+        user_id = uuid.UUID(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        return None
+    user = await session.get(User, user_id)
+    return user if user is not None and user.is_active else None
+
+
 async def current_user(
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
     if creds is None:
         raise _UNAUTHORIZED
-    try:
-        payload = jwt.decode(creds.credentials, settings.jwt_secret, algorithms=[_ALGO])
-        user_id = uuid.UUID(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
-        raise _UNAUTHORIZED from None
-    user = await session.get(User, user_id)
-    if user is None or not user.is_active:
+    user = await user_from_token(session, creds.credentials)
+    if user is None:
         raise _UNAUTHORIZED
     return user
 

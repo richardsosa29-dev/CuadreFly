@@ -25,6 +25,7 @@ docker compose exec api python -m app.seed
 | Tienda La Esquina | http://laesquina.localhost:5173 (o http://localhost:5173/t/laesquina) |
 | Tienda Brasa y Pan | http://brasaypan.localhost:5173 |
 | Panel | http://localhost:5173/panel |
+| Banco simulado (R4) | http://localhost:5173/banco |
 | API y documentación | http://localhost:8010/docs |
 
 Usuarios de prueba (los crea el seed): `admin@cuadrefly.test` (superadmin), `dueno@laesquina.test` y `dueno@brasaypan.test`. La contraseña es `SEED_PASSWORD` de `.env.example`.
@@ -41,8 +42,11 @@ Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 ## Estado
 
 - Semana 1: esquema completo, datos de demo, tienda (inicio, menú, detalle del plato), ingreso al panel y edición de precio y disponibilidad.
-- Hito 1: carrito con cupón y delivery gratis desde un monto, entrega por zona o pick-up, pedido programado por franja, envío por WhatsApp con el mensaje armado, seguimiento del pedido y tablero de pedidos en el panel (se actualiza cada 8 s, con sonido).
+- Hito 1: carrito con cupón y delivery gratis desde un monto, entrega por zona o pick-up, pedido programado por franja, envío por WhatsApp con el mensaje armado, seguimiento del pedido y tablero de pedidos en el panel con sonido.
 
 Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en La Esquina; `DELIVERYGRATIS` (desde $15) en Brasa y Pan.
 
-Siguiente: panel en tiempo real por WebSocket y Pago Móvil conciliado con el simulador de R4.
+- Pago Móvil conciliado: en La Esquina, «Pagar en línea» muestra el monto exacto en Bs con la tasa congelada 15 min. El aviso de R4 (`/r4/R4consulta`, `/r4/R4notifica`) se guarda una sola vez por referencia y concilia el pedido por cédula y monto exacto; si no calza, queda «sin pedido» y el cliente lo asocia pegando la referencia. El panel recibe todo en vivo por WebSocket (Redis pub/sub) y tiene la pestaña Pagos.
+- Simulador de R4 (`R4_MODE=simulator`): botón «Demo: simular el Pago Móvil» en la pantalla de pago y la página `/banco` para mandar un pago con otra cédula u otro monto. Los nombres de campo del aviso son provisionales hasta tener la guía R4 Conecta v3.1; solo cambian `api/app/r4/adapter.py` y el simulador.
+
+Siguiente: resumen de caja en el panel (ventas en $ y Bs, cobros por método).

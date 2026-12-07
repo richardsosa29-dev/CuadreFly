@@ -930,6 +930,161 @@ main + .bottom-action {
   gap: 8px;
 }
 
+/* --- Pago Móvil --------------------------------------------------------- */
+
+.choice-featured {
+  min-height: 60px;
+}
+
+.choice-main small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge-fast {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.choice-divider {
+  margin-top: 4px;
+}
+
+.notice-ok {
+  background: var(--ok-bg);
+  color: #14532d;
+}
+
+.pay-amount {
+  background: var(--text);
+  color: #fff;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pay-amount span {
+  font-size: 13px;
+  color: var(--bg);
+}
+
+.pay-amount strong {
+  font: 800 32px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-amount .pay-lock {
+  color: #f9a27f;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-rows {
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.pay-rows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 52px;
+  border-top: 1px solid #ece0cf;
+  gap: 8px;
+}
+
+.pay-rows li:first-child {
+  border-top: 0;
+}
+
+.pay-rows small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pay-waiting {
+  background: var(--danger-bg);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  border: 3px solid rgb(168 56 26 / 0.25);
+  border-top-color: var(--danger);
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
+.pay-done {
+  background: var(--ok-bg);
+  color: #14532d;
+  border-radius: var(--radius);
+  padding: 18px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  align-items: center;
+  animation: fade-in 250ms ease-out;
+}
+
+.pay-done h2 {
+  font-size: 20px;
+}
+
+.pay-done p {
+  margin: 4px 0 0;
+}
+
+.pay-done .btn {
+  grid-column: 1 / -1;
+}
+
+.link-btn.left {
+  text-align: left;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.sim-btn {
+  margin-bottom: 8px;
+  border-style: dashed;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 44px;
+}
+
 /* --- Detalle del plato --------------------------------------------------- */
 
 .sheet-backdrop {
@@ -1559,6 +1714,122 @@ main + .bottom-action {
 .closed-orders summary {
   cursor: pointer;
   font-weight: 600;
+}
+
+.live-dot {
+  font: 600 12px var(--font-body);
+  color: var(--muted);
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.live-dot::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b8a58b;
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.live-dot.on {
+  color: var(--ok);
+}
+
+.live-dot.on::before {
+  background: #22a35a;
+  box-shadow: 0 0 0 3px rgb(34 163 90 / 0.2);
+}
+
+.pill-paid {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.pill-warn {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpi span,
+.kpi small {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.kpi strong {
+  font: 800 26px var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi.warn {
+  border-color: var(--danger);
+}
+
+.kpi.warn strong {
+  color: var(--danger);
+}
+
+.payments h3 {
+  font-size: 16px;
+  margin: 16px 0 8px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-top: 1px solid #ece0cf;
+  white-space: nowrap;
+}
+
+.data-table th {
+  border-top: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
 }
 
 /* --- Índice local ---------------------------------------------------------- */

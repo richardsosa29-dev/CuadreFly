@@ -5,6 +5,7 @@ import { onColor } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
 import CartPage from './CartPage'
 import CheckoutPage from './CheckoutPage'
+import PaymentPage from './PaymentPage'
 import { StoreContext, type CheckoutPrefs } from './StoreContext'
 import StorePage from './StorePage'
 import TrackingPage from './TrackingPage'
@@ -64,6 +65,7 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
           <Route path="carrito" element={<CartPage />} />
           <Route path="entrega" element={<CheckoutPage />} />
           <Route path="pedido/:orderId" element={<TrackingPage />} />
+          <Route path="pago/:orderId" element={<PaymentPage />} />
           <Route path="*" element={<StorePage />} />
         </Routes>
       </div>
