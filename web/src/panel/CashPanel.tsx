@@ -148,7 +148,7 @@ function Summary({ s }: { s: CashSummary }) {
         <div className="cash-grid">
           <div>
             <h3>Cobros por método</h3>
-            <div className="table-wrap">
+            <div className="table-wrap" role="region" aria-label="Cobros por método" tabIndex={0}>
               <table className="data-table">
                 <thead>
                   <tr>
@@ -203,7 +203,7 @@ function Summary({ s }: { s: CashSummary }) {
 
           <div>
             <h3>Ventas por hora</h3>
-            <div className="hour-chart" role="img" aria-label="Ventas en dólares por hora del día">
+            <div className="hour-chart" role="img" aria-label="Ventas en dólares por hora del día" tabIndex={0}>
               {hours.map((b) => (
                 <div
                   key={b.hour}

@@ -41,16 +41,47 @@ export default function ProductSheet({ slug, productId, rateValue, onClose, onAd
     }
   }, [slug, productId])
 
+  // onClose llega nuevo en cada render; con la ref el efecto corre una sola vez y no roba el foco.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Al cerrar, el foco vuelve al plato que se abrió (teclado y lector de pantalla no se pierden).
+    const opener = document.activeElement as HTMLElement | null
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeRef.current()
+        return
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      // Mientras la ficha está abierta, Tab da la vuelta dentro de ella.
+      const focusable = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ]
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      const inside = dialogRef.current.contains(active)
+      if (e.shiftKey && (active === first || !inside || active === dialogRef.current)) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && (active === last || !inside)) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     dialogRef.current?.focus()
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
+      if (opener && document.contains(opener)) opener.focus()
     }
-  }, [onClose])
+  }, [])
 
   const unitCents = useMemo(() => {
     if (!product) return 0

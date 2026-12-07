@@ -87,7 +87,7 @@ export default function PaymentPage() {
     try {
       await api('/api/dev/r4/pago-movil', {
         method: 'POST',
-        body: JSON.stringify({ slug, cedula: order.payment.payer_cedula, amount_bs_cents: order.payment.amount_bs_cents }),
+        body: JSON.stringify({ slug, order_id: order.id, amount_bs_cents: order.payment.amount_bs_cents }),
       })
       load()
     } catch (e) {

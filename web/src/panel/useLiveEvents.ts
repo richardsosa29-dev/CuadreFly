@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { session } from '../lib/api'
+import { api } from '../lib/api'
 
 export type LiveEvent = { type: string; [key: string]: unknown }
 
@@ -15,10 +15,27 @@ export function useLiveEvents(slug: string, onEvent: (e: LiveEvent) => void) {
     let timer: number | undefined
     let stopped = false
 
-    function connect() {
+    function retryLater() {
+      if (stopped) return
+      // Reintento con espera creciente, hasta 15 s.
+      retry += 1
+      timer = window.setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(retry, 4)))
+    }
+
+    async function connect() {
+      const path = `/api/panel/${encodeURIComponent(slug)}`
+      // La sesión no viaja en la URL (quedaría en registros): se pide un pase de un solo uso que vence en 30 s.
+      let ticket: string
+      try {
+        ticket = (await api<{ ticket: string }>(`${path}/live-ticket`, { method: 'POST', auth: true })).ticket
+      } catch {
+        setConnected(false)
+        retryLater()
+        return
+      }
+      if (stopped) return
       const proto = window.location.protocol === 'https:' ? 'wss' : 'ws'
-      const token = encodeURIComponent(session.token ?? '')
-      ws = new WebSocket(`${proto}://${window.location.host}/api/panel/${encodeURIComponent(slug)}/ws?token=${token}`)
+      ws = new WebSocket(`${proto}://${window.location.host}${path}/ws?ticket=${encodeURIComponent(ticket)}`)
       ws.onopen = () => {
         retry = 0
         setConnected(true)
@@ -33,14 +50,11 @@ export function useLiveEvents(slug: string, onEvent: (e: LiveEvent) => void) {
       }
       ws.onclose = () => {
         setConnected(false)
-        if (stopped) return
-        // Reintento con espera creciente, hasta 15 s.
-        retry += 1
-        timer = window.setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(retry, 4)))
+        retryLater()
       }
     }
 
-    connect()
+    void connect()
     return () => {
       stopped = true
       window.clearTimeout(timer)

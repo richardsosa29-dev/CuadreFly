@@ -5,6 +5,7 @@ Usa exactamente la misma ruta de código que los avisos reales.
 """
 
 import random
+import uuid
 from datetime import datetime
 from typing import Annotated
 
@@ -17,7 +18,7 @@ from ..config import settings
 from ..crypto import decrypt
 from ..db import get_session
 from ..hours import TZ
-from ..models import R4Credentials, Tenant
+from ..models import Order, R4Credentials, Tenant
 from ..orders import normalize_cedula, normalize_phone
 from ..r4.adapter import cents_to_r4
 from .r4_webhooks import ingest
@@ -27,7 +28,10 @@ router = APIRouter(prefix="/api/dev/r4", tags=["simulador R4"])
 
 class SimulatedPayment(BaseModel):
     slug: str
-    cedula: str = Field(max_length=15)
+    # Desde la pantalla de pago se manda el pedido (la cédula ya no se muestra completa);
+    # desde /banco se escribe una cédula a mano.
+    order_id: uuid.UUID | None = None
+    cedula: str | None = Field(default=None, max_length=15)
     amount_bs_cents: int = Field(gt=0, le=10_000_000_00)
     payer_phone: str = "04145550000"
     payer_bank: str = "0102"
@@ -59,7 +63,13 @@ async def simulate_pago_movil(
     )
     if tenant is None or cred is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa tienda no tiene R4 conectado.")
-    cedula = normalize_cedula(data.cedula)
+    raw_cedula = data.cedula
+    if data.order_id is not None:
+        order = await session.get(Order, data.order_id)
+        if order is None or order.tenant_id != tenant.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "No encontramos ese pedido.")
+        raw_cedula = order.payer_cedula
+    cedula = normalize_cedula(raw_cedula or "")
     if cedula is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Cédula inválida")
 

@@ -55,12 +55,11 @@ export default function StorePage() {
         )}
 
         {store.delivery_enabled && store.pickup_enabled && (
-          <div className="segmented" role="tablist" aria-label="Tipo de entrega">
+          <div className="segmented" role="group" aria-label="Tipo de entrega">
             {(['delivery', 'pickup'] as const).map((m) => (
               <button
                 key={m}
-                role="tab"
-                aria-selected={mode === m}
+                aria-pressed={mode === m}
                 className={mode === m ? 'active' : ''}
                 onClick={() => setPrefs((p) => ({ ...p, mode: m }))}
               >

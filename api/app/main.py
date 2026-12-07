@@ -13,7 +13,9 @@ app.include_router(menu_import.router)
 app.include_router(admin.router)
 app.include_router(live.router)
 app.include_router(r4_webhooks.router)
-if settings.r4_mode == "simulator":
+# El simulador marca pedidos como pagados sin dinero real: solo existe en la laptop.
+# config.py impide arrancar fuera de APP_ENV=development con R4_MODE=simulator.
+if settings.is_dev and settings.r4_mode == "simulator":
     app.include_router(dev_sim.router)
 
 

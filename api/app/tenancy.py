@@ -33,10 +33,16 @@ class TenantContext:
     tenant: Tenant
     session: AsyncSession
     role: str | None = None  # None en la tienda pública
+    user_id: uuid.UUID | None = None  # quien entra al panel
 
     @property
     def tenant_id(self) -> uuid.UUID:
         return self.tenant.id
+
+    @property
+    def usable(self) -> bool:
+        """Una tienda suspendida no usa su panel; el superadmin sí entra para revisarla."""
+        return self.tenant.status != "suspended" or self.role == "superadmin"
 
     def select(self, model: type[T], *extra: Any) -> Select[tuple[T]]:
         return select(model, *extra).where(model.tenant_id == self.tenant.id)  # type: ignore[attr-defined]
@@ -84,7 +90,7 @@ async def panel_context(session: AsyncSession, user: User, slug: str) -> TenantC
     if tenant is None:
         return None
     if user.is_superadmin:
-        return TenantContext(tenant=tenant, session=session, role="superadmin")
+        return TenantContext(tenant=tenant, session=session, role="superadmin", user_id=user.id)
     membership = (
         await session.execute(
             select(Membership).where(Membership.user_id == user.id, Membership.tenant_id == tenant.id)
@@ -92,7 +98,7 @@ async def panel_context(session: AsyncSession, user: User, slug: str) -> TenantC
     ).scalar_one_or_none()
     if membership is None:
         return None
-    return TenantContext(tenant=tenant, session=session, role=membership.role)
+    return TenantContext(tenant=tenant, session=session, role=membership.role, user_id=user.id)
 
 
 async def panel_tenant(
@@ -103,6 +109,11 @@ async def panel_tenant(
     ctx = await panel_context(session, user, slug)
     if ctx is None:
         raise STORE_NOT_FOUND
+    if not ctx.usable:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta tienda está suspendida. Escribe a soporte de CuadreFly para reactivarla.",
+        )
     return ctx
 
 

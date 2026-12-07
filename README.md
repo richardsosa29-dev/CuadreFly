@@ -39,6 +39,11 @@ Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 - **Tasa BCV:** se guarda por día en `exchange_rates`; cada pedido y pago guarda la tasa aplicada.
 - **Roles en el panel** (`TenantContext.require_role` en la API, `web/src/panel/roles.ts` en la web): dueño y gerente lo pueden todo; caja no cambia precios, no importa el menú ni ve la Caja del día; cocina solo ve pedidos y menú, mueve pedidos a «preparando» y «listo» y marca platos agotados.
 - **Referencia de pago:** para asociar un Pago Móvil sin pedido, el cliente da la referencia completa (mínimo 6 dígitos, sin contar ceros a la izquierda) y el teléfono desde el que pagó; el monto debe ser el exacto del pedido. Máximo 5 intentos por pedido y 30 por IP cada hora; si no calza, el mensaje no dice qué dato falló.
+- **Antes de publicar:** con `APP_ENV=staging` o `production` la API se niega a arrancar si `R4_MODE=simulator` o si `JWT_SECRET` (mínimo 32 caracteres), `CREDENTIALS_KEY` o `SEED_PASSWORD` son los de ejemplo (`api/app/config.py`). El simulador de pagos solo existe con `APP_ENV=development`.
+- **Avisos de R4:** sin un código de comercio válido no se guarda nada (401), y se rechazan avisos de más de 8 KB.
+- **Ingreso:** 5 intentos fallidos por correo y 30 por IP cada 15 minutos (`api/app/ratelimit.py`); la respuesta tarda lo mismo exista o no el correo.
+- **Panel en vivo:** el WebSocket usa un pase de un solo uso que vence en 30 s (`POST /api/panel/:slug/live-ticket`), nunca la sesión en la URL. Cocina no recibe avisos de pagos. Una tienda suspendida no puede usar su panel (403); el superadmin sí entra.
+- **Seguimiento público:** muestra la cédula y la referencia ocultas (`V-•••••678`, `••••1234`), solo el primer nombre y nunca la dirección; el enlace de WhatsApp con los datos solo se entrega los primeros 30 minutos.
 - **Letra y contraste:** los tamaños de letra van en `rem` (siguen el ajuste del teléfono, también Dynamic Type en iPhone). El texto sobre el color de la tienda se elige con `onColor` y los textos del color de marca usan `--brand-ink` (`web/src/lib/format.ts`), siempre con contraste de al menos 4,5:1.
 - **Migraciones:** `docker compose run --rm api alembic revision --autogenerate -m "mensaje"`; se aplican solas al arrancar la API.
 
@@ -57,6 +62,6 @@ Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en L
 - Superadmin (`/panel/admin`, `api/app/routers/admin.py`): lista de tiendas con filtros por estado, alta de tienda con su dueño (la contraseña temporal se muestra una sola vez y el dueño debe cambiarla al entrar) y cambio de estado prueba/activa/suspendida. Un correo que ya tiene cuenta solo se vincula si se confirma.
 - Importar el menú desde CSV (pestaña Menú → «Importar desde Excel», `api/app/routers/menu_import.py`): plantilla descargable, lee archivos de Excel en español (Windows-1252 y «;») y de Google Sheets, vista previa fila por fila y aplicar todo o nada. Lo aplicado es exactamente lo previsualizado: si el menú cambió entre medio, pide revisar de nuevo.
 
-- Revisión de seguridad y accesibilidad: arreglados la referencia de pago, los roles del panel, la letra que crece, el contraste y la barra del carrito con letra grande.
+- Revisión de seguridad y accesibilidad: arreglados los 16 puntos. Además de lo anterior: la ficha del plato retiene el foco del teclado y lo devuelve al cerrar; bordes de campos visibles; aviso visible de pedido nuevo (cartel, número en el título de la pestaña y vibración), no solo sonido; controles táctiles de 44 px; selectores de entrega anunciados como botones; grises más oscuros; tablas y gráfico desplazables con teclado; y sin animaciones para quien pide menos movimiento.
 
-Siguiente: los demás puntos de la revisión que se decidan.
+Cómo probar todo a mano: [docs/PRUEBAS.md](docs/PRUEBAS.md).

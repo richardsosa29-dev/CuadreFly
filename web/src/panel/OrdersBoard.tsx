@@ -64,13 +64,32 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
   const seen = useRef<Set<string> | null>(null)
   const audio = useRef<AudioContext | null>(null)
   const liveRef = useRef(false)
+  // Aviso visible de pedidos nuevos: sirve con el teléfono en silencio y para quien no oye.
+  const [fresh, setFresh] = useState<number[]>([])
+
+  const notify = useCallback((numbers: number[]) => {
+    ring(audio.current)
+    if (numbers.length) setFresh((prev) => [...new Set([...prev, ...numbers])])
+    navigator.vibrate?.([200, 100, 200])
+  }, [])
+
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '')
+    document.title = fresh.length ? `(${fresh.length}) ${base}` : base
+    return () => {
+      document.title = base
+    }
+  }, [fresh.length])
 
   const load = useCallback(async () => {
     try {
       const list = await api<PanelOrder[]>(`/api/panel/${encodeURIComponent(slug)}/orders`, { auth: true })
       const ids = new Set(list.filter((o) => o.status !== 'pending_payment').map((o) => o.id))
       // Sin conexión en vivo, el sonido sale al detectar un pedido nuevo en la consulta de respaldo.
-      if (!liveRef.current && seen.current && [...ids].some((id) => !seen.current!.has(id))) ring(audio.current)
+      if (!liveRef.current && seen.current) {
+        const added = list.filter((o) => ids.has(o.id) && !seen.current!.has(o.id)).map((o) => o.number)
+        if (added.length) notify(added)
+      }
       seen.current = ids
       setOrders(list)
       setNow(Date.now())
@@ -78,10 +97,10 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'No pudimos cargar los pedidos.')
     }
-  }, [slug])
+  }, [slug, notify])
 
   const live = useLiveEvents(slug, (event) => {
-    if (event.type === 'order.new' || event.type === 'order.paid') ring(audio.current)
+    if (event.type === 'order.new' || event.type === 'order.paid') notify(typeof event.number === 'number' ? [event.number] : [])
     if (event.type.startsWith('order.') || event.type === 'hello') load()
   })
   liveRef.current = live
@@ -132,6 +151,18 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
         </button>
       </div>
       {error && <p className="notice notice-closed">{error}</p>}
+      <div role="alert" aria-live="assertive">
+        {fresh.length > 0 && (
+          <div className="new-order-banner">
+            <strong>
+              {fresh.length === 1 ? `Pedido nuevo #${fresh[0]}` : `${fresh.length} pedidos nuevos: #${fresh.join(', #')}`}
+            </strong>
+            <button className="btn" onClick={() => setFresh([])}>
+              Visto
+            </button>
+          </div>
+        )}
+      </div>
 
       {orders && orders.length === 0 && (
         <p className="empty">Todavía no hay pedidos hoy. Cuando llegue uno, aparece aquí.</p>

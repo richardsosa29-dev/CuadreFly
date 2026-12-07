@@ -1,0 +1,114 @@
+# Cómo probar CuadreFly en tu computadora
+
+## 1. Antes de empezar (solo la primera vez)
+
+1. Instala **Docker Desktop** y ábrelo. Espera a que diga «Engine running».
+2. Abre PowerShell y entra a la carpeta del proyecto:
+
+   ```powershell
+   cd C:\dev\cuadrefly
+   ```
+
+## 2. Encender la aplicación
+
+```powershell
+docker compose up -d
+```
+
+La primera vez tarda unos minutos, porque descarga e instala todo. Para ver que está lista:
+
+```powershell
+docker compose ps
+```
+
+Los cuatro servicios (`db`, `redis`, `api` y `web`) deben decir `Up`.
+
+## 3. Cargar los datos de prueba
+
+```powershell
+docker compose exec api python -m app.seed
+```
+
+Este comando crea las tiendas La Esquina y Brasa y Pan, con sus menús y sus usuarios. Si lo vuelves a correr, todo queda como nuevo: se borran las tiendas y los pedidos de prueba que hayas creado.
+
+La contraseña de todos los usuarios de prueba está en el archivo `.env.example`, en la línea `SEED_PASSWORD`.
+
+| Usuario | Puesto |
+| --- | --- |
+| admin@cuadrefly.test | Superadmin (ve todas las tiendas) |
+| dueno@laesquina.test | Dueño de La Esquina |
+| caja@laesquina.test | Caja de La Esquina |
+| cocina@laesquina.test | Cocina de La Esquina |
+| dueno@brasaypan.test | Dueño de Brasa y Pan |
+
+## 4. Direcciones
+
+| Qué | Dónde |
+| --- | --- |
+| Tienda La Esquina | http://localhost:5173/t/laesquina |
+| Tienda Brasa y Pan | http://localhost:5173/t/brasaypan |
+| Panel | http://localhost:5173/panel |
+| Banco simulado (R4) | http://localhost:5173/banco |
+| API (documentación) | http://localhost:8010/docs |
+
+Consejo: abre la tienda en una ventana normal y el panel en una ventana de incógnito (Ctrl+Shift+N). Así ves al cliente y al restaurante a la vez.
+
+## 5. Recorridos para probar
+
+### Pedido con Pago Móvil (lo principal)
+1. Entra al panel como **dueno@laesquina.test** y pulsa «Activar sonido».
+2. En la otra ventana abre la tienda La Esquina. Agrega platos por más de $5 y pulsa la barra «Ver carrito».
+3. Pulsa «Continuar». Elige Pick-up o Delivery, escribe nombre, teléfono y cédula, y en «¿Cómo vas a pagar?» elige **Pago Móvil**.
+4. En la pantalla de pago verás el monto exacto en Bs. Pulsa **«Demo: simular el Pago Móvil desde el banco»**.
+5. En segundos el pedido queda pagado. En el panel suena y aparece el cartel **«Pedido nuevo #…»**, y la pestaña del navegador muestra «(1)».
+6. Mueve el pedido por las columnas: En preparación, Listo y Entregado. La página de seguimiento del cliente se actualiza sola.
+
+### Pago que no calza y referencia
+1. Crea otro pedido con Pago Móvil, pero **no** pulses el botón de simular. Anota el monto en Bs.
+2. Abre http://localhost:5173/banco y manda un pago a La Esquina con **otra cédula** y ese monto exacto. Anota la referencia y el teléfono que te muestra.
+3. Ese pago queda «sin pedido» en la pestaña **Pagos** del panel.
+4. Vuelve a la pantalla de pago del cliente. Escribe la **referencia completa del pago** y el **teléfono** que usaste en /banco, y pulsa «Validar pago». El pedido queda pagado.
+5. Prueba también los casos que deben fallar:
+   - con solo 4 dígitos, te pide la referencia completa;
+   - con un teléfono equivocado, no lo asocia;
+   - al sexto intento seguido, te pide esperar.
+
+### Puestos del personal
+Usa «Salir» en el panel y entra con cada usuario:
+- **cocina@laesquina.test:** solo ve Pedidos y Menú. Puede pasar pedidos a «En preparación» y «Listo» y marcar platos como agotados. No puede cambiar precios ni cancelar.
+- **caja@laesquina.test:** ve Pedidos, Pagos y Menú. No ve la Caja del día ni cambia precios.
+- **dueno@laesquina.test:** lo ve todo, también la **Caja** con las ventas del día.
+
+### Superadmin
+1. Entra como **admin@cuadrefly.test** y pulsa «Tiendas».
+2. Crea una tienda. La contraseña temporal del dueño aparece una sola vez: cópiala. Al entrar, el dueño tiene que cambiarla.
+3. Suspende una tienda y entra con su dueño: el panel avisa que la tienda está suspendida.
+
+### Importar el menú
+En Menú, pulsa «Importar desde Excel» y descarga la plantilla. Llénala en Excel y súbela. Revisa la vista previa y aplica.
+
+### Accesibilidad
+- **Letra grande:** en el teléfono, sube el tamaño de letra del sistema. En la computadora, en Chrome: Configuración → Apariencia → Tamaño de fuente → Muy grande. Todo crece y nada se tapa.
+- **Teclado:** en la tienda, llega a un plato con Tab y ábrelo con Enter. Tab da la vuelta dentro de la ficha. Escape la cierra y vuelves al plato.
+- **Menos movimiento:** en Windows, ve a Configuración → Accesibilidad → Efectos visuales y apaga «Efectos de animación». Las animaciones desaparecen.
+
+### Ver la tienda como en un teléfono desde la computadora
+En Chrome pulsa F12 y luego Ctrl+Shift+M. Arriba, elige un modelo de teléfono.
+
+## 6. Problemas comunes
+
+| Pasa esto | Haz esto |
+| --- | --- |
+| La página no carga | `docker compose ps`; si algo no está «Up», `docker compose up -d` |
+| Quiero ver los errores de la API | `docker compose logs api --tail 50` |
+| Al entrar dice «Demasiados intentos» | Espera 15 minutos, o borra los contadores con `docker compose exec redis redis-cli FLUSHDB` |
+| Quiero empezar de cero | `docker compose exec api python -m app.seed` |
+| Algo se ve raro después de actualizar el código | `docker compose restart api web` |
+
+## 7. Apagar
+
+```powershell
+docker compose down
+```
+
+Los datos se conservan. Para borrar también la base de datos usa `docker compose down -v`; después tendrás que repetir el paso 3.

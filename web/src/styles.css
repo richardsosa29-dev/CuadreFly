@@ -2,9 +2,10 @@
   --bg: #e9dcc9;
   --surface: #ffffff;
   --surface-2: #f6efe5;
-  --line: #dccbb4;
+  --line: #dccbb4; /* separadores decorativos */
+  --field-border: #8a7560; /* bordes de campos: ≥3:1 sobre blanco */
   --text: #4a2e24;
-  --muted: #6e5847;
+  --muted: #5e4a3b; /* ≥4,5:1 también sobre los fondos beige más oscuros */
   --accent: #f05a2b; /* solo decorativo: barras, bordes */
   --accent-strong: #c2410c; /* fondo de botones con texto blanco (5,2:1) */
   --accent-ink: #9a3412; /* texto naranja sobre el fondo beige */
@@ -215,7 +216,7 @@ a {
 }
 
 .segmented button {
-  min-height: 42px;
+  min-height: 44px;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -240,7 +241,7 @@ a {
   min-height: 48px;
   padding: 0 14px;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   font-size: 1rem; /* evita el zoom automático en iOS */
 }
@@ -260,7 +261,7 @@ a {
 
 .chip {
   flex: none;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--line);
@@ -561,8 +562,8 @@ a.cart-bar {
 }
 
 .stepper.small button {
-  width: 38px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   font-size: 1.125rem;
 }
 
@@ -587,7 +588,7 @@ a.cart-bar {
   min-height: 46px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   font-size: 1rem;
   text-transform: uppercase;
@@ -778,7 +779,7 @@ main + .bottom-action {
   min-height: 48px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   font-size: 1rem;
   font-weight: 400;
@@ -907,7 +908,7 @@ main + .bottom-action {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 2px solid #ccb89c;
+  border: 2px solid #8a7560;
   background: var(--surface);
   flex: none;
   z-index: 1;
@@ -1148,10 +1149,10 @@ main + .bottom-action {
   position: absolute;
   top: 12px;
   right: 12px;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   font-size: 1.375rem;
   line-height: 1;
@@ -1233,7 +1234,7 @@ main + .bottom-action {
 
 .note-field textarea {
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   background: var(--surface);
   padding: 10px 12px;
   font-size: 1rem;
@@ -1310,10 +1311,15 @@ main + .bottom-action {
   }
 }
 
+/* Quien pide menos movimiento en su sistema no ve animaciones ni brillos de carga. */
 @media (prefers-reduced-motion: reduce) {
-  .sheet,
-  .sheet-backdrop {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -1396,7 +1402,7 @@ main + .bottom-action {
   min-height: 48px;
   padding: 0 12px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   font-size: 1rem;
   font-weight: 400;
 }
@@ -1518,7 +1524,7 @@ main + .bottom-action {
   display: flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   padding: 0 8px;
   background: var(--surface-2);
@@ -1526,7 +1532,7 @@ main + .bottom-action {
 
 .price-input input {
   width: 5.5em;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   text-align: right;
@@ -1536,6 +1542,8 @@ main + .bottom-action {
 
 .switch {
   grid-area: switch;
+  min-height: 44px;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1544,8 +1552,8 @@ main + .bottom-action {
 }
 
 .switch input {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   accent-color: var(--ok);
 }
 
@@ -1583,7 +1591,7 @@ main + .bottom-action {
 }
 
 .panel-tabs a {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   display: inline-flex;
   align-items: center;
@@ -1600,7 +1608,7 @@ main + .bottom-action {
 }
 
 .btn.small {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 12px;
   font-size: 0.8125rem;
 }
@@ -1762,7 +1770,7 @@ main + .bottom-action {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #b8a58b;
+  background: #8a7560;
   margin-right: 5px;
   vertical-align: 1px;
 }
@@ -1927,7 +1935,8 @@ main + .bottom-action {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 10rem;
+  height: auto;
+  min-height: 10rem;
   padding: 12px 12px 0;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1936,8 +1945,8 @@ main + .bottom-action {
 }
 
 .hour-bar {
-  flex: 1 0 36px;
-  max-width: 64px;
+  flex: 1 0 3.5rem;
+  max-width: 5rem;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -2337,4 +2346,31 @@ main + .bottom-action {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* --- Aviso de pedido nuevo ------------------------------------------- */
+
+.new-order-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: #fff;
+  font-size: 1.0625rem;
+}
+
+.new-order-banner .btn {
+  min-height: 44px;
+}
+
+/* Contenedores con desplazamiento: se ve el foco al llegar con el teclado. */
+.table-wrap:focus-visible,
+.hour-chart:focus-visible {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
 }

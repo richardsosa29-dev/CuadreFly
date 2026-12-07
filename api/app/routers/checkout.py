@@ -257,6 +257,21 @@ async def _r4_credentials(ctx: PublicTenant) -> R4Credentials | None:
     return (await ctx.session.execute(ctx.select(R4Credentials))).scalar_one_or_none()
 
 
+WHATSAPP_LINK_WINDOW = timedelta(minutes=30)
+
+
+def _mask_cedula(cedula: str | None) -> str | None:
+    """«V12345678» → «V-•••••678»: el cliente reconoce la suya, otro no la aprende."""
+    if not cedula:
+        return None
+    letter, digits = (cedula[0], cedula[1:]) if cedula[0].isalpha() else ("", cedula)
+    return f"{letter + '-' if letter else ''}{'•' * max(len(digits) - 3, 3)}{digits[-3:]}"
+
+
+def _mask_tail(value: str) -> str:
+    return "••••" + value[-4:]
+
+
 async def _count_try(key: str, limit: int) -> None:
     """Cuenta un intento en una ventana de una hora; al pasar el límite responde 429.
     Sin Redis no se puede contar, y se prefiere frenar a dejar pasar intentos sin límite."""
@@ -296,11 +311,15 @@ async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:
             bank_label="R4 Banco Microfinanciero (0169)",
             commerce_phone=format_phone(cred.commerce_phone) if cred else "",
             rif=ctx.tenant.rif,
-            payer_cedula=order.payer_cedula,
-            reference=paid.reference if paid else None,
+            payer_cedula=_mask_cedula(order.payer_cedula),
+            reference=_mask_tail(paid.reference) if paid else None,
         )
+    # El enlace del pedido puede reenviarse: el mensaje de WhatsApp (con dirección y teléfono)
+    # solo se entrega en los primeros minutos, que es cuando el cliente lo necesita.
+    created = order.created_at or datetime.now(TZ)
+    fresh = datetime.now(TZ) - created < WHATSAPP_LINK_WINDOW
     wa = None
-    if ctx.tenant.whatsapp:
+    if ctx.tenant.whatsapp and fresh:
         text = whatsapp_message(ctx.tenant, order, zone_name)
         wa = f"https://wa.me/{ctx.tenant.whatsapp}?text={urlquote(text)}"
     return OrderOut(
@@ -332,8 +351,8 @@ async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:
         total_bs_cents=order.total_bs_cents,
         rate=f"{order.rate:.4f}",
         zone_name=zone_name,
-        address=order.address,
-        customer_name=order.customer_name,
+        address=None,  # nunca en la página pública: la tienda la ve en su panel
+        customer_name=order.customer_name.split()[0] if order.customer_name.strip() else "",
         payment_label=PAYMENT_LABELS.get(order.payment_method, order.payment_method),
         whatsapp_url=wa,
         payment=payment_info,

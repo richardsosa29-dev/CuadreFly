@@ -24,12 +24,25 @@ def _check_ip(request: Request) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Origen no permitido")
 
 
+# Un aviso real de R4 ocupa menos de 1 KB; algo mucho más grande no viene de R4.
+MAX_PAYLOAD_BYTES = 8 * 1024
+
+
+def _check_size(request: Request) -> None:
+    length = request.headers.get("content-length")
+    if length is None or not length.isdigit() or int(length) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Aviso no válido")
+
+
 async def ingest(
     session: AsyncSession, kind: str, payload: dict[str, Any], uuid_token: str | None, background: BackgroundTasks
 ) -> dict[str, bool]:
     tenant_id = await tenant_for_token(session, uuid_token)
+    if tenant_id is None:
+        # Sin un código de comercio válido no se guarda nada: así nadie puede llenar la base con avisos falsos.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Comercio no reconocido")
     event = await store_event(session, kind, payload, tenant_id)
-    if event is not None and tenant_id is not None and kind == "notifica":
+    if event is not None and kind == "notifica":
         background.add_task(process_event, event.id)
     # Siempre «true»: no se rechazan pagos que el comercio recibe por otras vías.
     return {"status": True}
@@ -44,6 +57,7 @@ async def r4_consulta(
     authorization: str | None = Header(default=None),
 ) -> dict[str, bool]:
     _check_ip(request)
+    _check_size(request)
     return await ingest(session, "consulta", payload, authorization, background)
 
 
@@ -56,6 +70,7 @@ async def r4_notifica(
     authorization: str | None = Header(default=None),
 ) -> dict[str, bool]:
     _check_ip(request)
+    _check_size(request)
     return await ingest(session, "notifica", payload, authorization, background)
 
 
@@ -69,4 +84,5 @@ async def r4_simf(
 ) -> dict[str, bool]:
     """Resultado de débitos y créditos en espera (AC00). Se guarda; se procesa cuando entre el débito inmediato."""
     _check_ip(request)
+    _check_size(request)
     return await ingest(session, "simf", payload, authorization, background)

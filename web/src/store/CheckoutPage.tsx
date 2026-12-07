@@ -123,13 +123,12 @@ export default function CheckoutPage() {
         <section className="card-section">
           <h2>¿Cómo lo recibes?</h2>
           {store.delivery_enabled && store.pickup_enabled && (
-            <div className="segmented" role="tablist" aria-label="Tipo de entrega">
+            <div className="segmented" role="group" aria-label="Tipo de entrega">
               {(['delivery', 'pickup'] as const).map((m) => (
                 <button
                   type="button"
                   key={m}
-                  role="tab"
-                  aria-selected={mode === m}
+                  aria-pressed={mode === m}
                   className={mode === m ? 'active' : ''}
                   onClick={() => setPrefs((p) => ({ ...p, mode: m }))}
                 >
@@ -209,13 +208,12 @@ export default function CheckoutPage() {
               {slots && slots.length === 0 && <p className="hint">No hay horas disponibles en los próximos días.</p>}
               {slots && slots.length > 0 && (
                 <>
-                  <div className="chips" role="tablist" aria-label="Día">
+                  <div className="chips" role="group" aria-label="Día">
                     {days.map((d) => (
                       <button
                         type="button"
                         key={d}
-                        role="tab"
-                        aria-selected={day === d}
+                        aria-pressed={day === d}
                         className={`chip ${day === d ? 'chip-active' : ''}`}
                         onClick={() => setDay(d)}
                       >

@@ -1,15 +1,24 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Valores que solo sirven en la laptop. Fuera de APP_ENV=development la API se niega a arrancar con ellos.
+_DEV_JWT_SECRET = "dev-solo-local-cambiar"
+_DEV_CREDENTIALS_KEY = "OzdcKo4j2S0FstoIQ25IHwlvW_YPuQO90ojJ_fVXvuo="
+_DEV_SEED_PASSWORD = "demo-cuadre-2026"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # development (la demo en la laptop) | staging | production
+    app_env: str = "development"
+
     database_url: str = "postgresql+psycopg://cuadrefly:cuadrefly@localhost:5433/cuadrefly"
     redis_url: str = "redis://localhost:6379/0"
 
-    jwt_secret: str = "dev-solo-local-cambiar"
+    jwt_secret: str = _DEV_JWT_SECRET
     jwt_ttl_minutes: int = 12 * 60
 
     # Minutos que dura congelada la tasa BCV mientras el cliente paga.
@@ -23,10 +32,36 @@ class Settings(BaseSettings):
     # Minutos de gracia después de vencer la tasa para aceptar un pago con el monto anterior.
     r4_match_grace_minutes: int = 5
 
-    # Llave Fernet para cifrar credenciales en reposo. Esta es solo para desarrollo local.
-    credentials_key: str = "OzdcKo4j2S0FstoIQ25IHwlvW_YPuQO90ojJ_fVXvuo="
+    # Llave Fernet para cifrar credenciales en reposo. La de por defecto es solo para desarrollo local.
+    credentials_key: str = _DEV_CREDENTIALS_KEY
 
-    seed_password: str = "demo-cuadre-2026"
+    seed_password: str = _DEV_SEED_PASSWORD
+
+    # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
+    login_tries_per_email: int = 5
+    login_tries_per_ip: int = 30
+
+    @property
+    def is_dev(self) -> bool:
+        return self.app_env == "development"
+
+    @model_validator(mode="after")
+    def _safe_outside_dev(self) -> "Settings":
+        """Fuera de la laptop no se arranca con el simulador de pagos ni con claves de ejemplo."""
+        if self.is_dev:
+            return self
+        problems = []
+        if self.r4_mode == "simulator":
+            problems.append("R4_MODE=simulator (cualquiera podría marcar pedidos como pagados)")
+        if self.jwt_secret == _DEV_JWT_SECRET or len(self.jwt_secret) < 32:
+            problems.append("JWT_SECRET de ejemplo o con menos de 32 caracteres")
+        if self.credentials_key == _DEV_CREDENTIALS_KEY:
+            problems.append("CREDENTIALS_KEY de ejemplo")
+        if self.seed_password == _DEV_SEED_PASSWORD:
+            problems.append("SEED_PASSWORD de ejemplo")
+        if problems:
+            raise ValueError(f"APP_ENV={self.app_env} no puede arrancar con: " + "; ".join(problems))
+        return self
 
 
 @lru_cache

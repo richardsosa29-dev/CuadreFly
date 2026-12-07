@@ -25,6 +25,15 @@ def verify_password(password: str, password_hash: str) -> bool:
     return _hasher.verify(password, password_hash)
 
 
+# Hash de una clave al azar: si el correo no existe se verifica contra este, para que la respuesta
+# tarde lo mismo y no delate qué correos tienen cuenta.
+_DUMMY_HASH = _hasher.hash(uuid.uuid4().hex)
+
+
+def burn_password_check(password: str) -> None:
+    _hasher.verify(password, _DUMMY_HASH)
+
+
 def create_access_token(user_id: uuid.UUID) -> str:
     now = datetime.now(UTC)
     payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=settings.jwt_ttl_minutes)}
