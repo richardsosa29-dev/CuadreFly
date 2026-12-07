@@ -51,4 +51,7 @@ Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en L
 
 - Caja en el panel (`/panel/:slug/caja`, `GET /api/panel/:slug/summary?day=`): ventas del día en $ y en Bs (cada pedido a su tasa), ticket promedio, cobros por método con lo conciliado por R4, pedidos que esperan pago y pagos sin pedido, ventas por hora y lo más pedido. Se puede ver cualquier día anterior y se actualiza en vivo. No cuenta los cancelados ni los que esperan su Pago Móvil.
 
-Siguiente: superadmin «crear tienda» e importar el menú desde CSV.
+- Superadmin (`/panel/admin`, `api/app/routers/admin.py`): lista de tiendas con filtros por estado, alta de tienda con su dueño (la contraseña temporal se muestra una sola vez y el dueño debe cambiarla al entrar) y cambio de estado prueba/activa/suspendida. Un correo que ya tiene cuenta solo se vincula si se confirma.
+- Importar el menú desde CSV (pestaña Menú → «Importar desde Excel», `api/app/routers/menu_import.py`): plantilla descargable, lee archivos de Excel en español (Windows-1252 y «;») y de Google Sheets, vista previa fila por fila y aplicar todo o nada. Lo aplicado es exactamente lo previsualizado: si el menú cambió entre medio, pide revisar de nuevo.
+
+Siguiente: arreglos de la revisión de seguridad y accesibilidad que se decidan.
