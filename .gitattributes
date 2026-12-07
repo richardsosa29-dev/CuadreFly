@@ -1,0 +1,5 @@
+# Los archivos se montan en contenedores Linux: siempre LF.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary

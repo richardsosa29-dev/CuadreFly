@@ -1,0 +1,255 @@
+"""Datos de demo: dos tiendas con menú inventado, usuarios de prueba y la tasa del día.
+
+Uso:  docker compose exec api python -m app.seed
+Borra y vuelve a crear las tiendas de demo (no toca otras tiendas).
+Los menús son de relleno hasta tener los menús reales de los restaurantes.
+"""
+
+import asyncio
+from datetime import datetime, time
+from decimal import Decimal
+
+from sqlalchemy import delete, select
+
+from .config import settings
+from .db import SessionLocal
+from .hours import TZ
+from .models import (
+    BusinessHours,
+    Category,
+    DeliveryZone,
+    ExchangeRate,
+    Membership,
+    Option,
+    OptionGroup,
+    Product,
+    Tenant,
+    User,
+)
+from .security import hash_password
+
+DEMO_RATE = Decimal("934.30")
+
+# (nombre, descripción, precio en $, etiquetas, grupos de opciones)
+# grupo: (nombre, mínimo, máximo, [(opción, extra en $)])
+RELLENO_AREPA = ("Tipo de masa", 1, 1, [("Maíz blanco", 0), ("Maíz amarillo", 0), ("Integral", 0.5)])
+EXTRAS_AREPA = ("Extras", 0, 3, [("Queso extra", 1.0), ("Aguacate", 1.2), ("Tocineta", 1.5), ("Huevo frito", 0.8)])
+QUITAR = ("Quitar", 0, 3, [("Sin mayonesa", 0), ("Sin salsa de ajo", 0), ("Sin vegetales", 0)])
+
+LA_ESQUINA = {
+    "slug": "laesquina",
+    "name": "Arepera La Esquina",
+    "tagline": "Arepas rellenas como en casa, desde 1998",
+    "cuisine": "Arepera",
+    "brand_color": "#E2562B",
+    "whatsapp": "584120000001",
+    "address": "Av. Principal de Las Mercedes, local 4",
+    "city": "Caracas",
+    "plan": "pro",
+    "payment_mode": "r4",
+    "prep_minutes": 20,
+    "min_order_usd_cents": 500,
+    "free_delivery_from_usd_cents": 2500,
+    "zones": [("Las Mercedes", 1.5, 25), ("Chacao", 2.0, 35), ("El Rosal", 2.0, 35), ("Altamira", 2.5, 40)],
+    "hours": [(d, time(7, 0), time(23, 0)) for d in range(7)],
+    "menu": [
+        ("Arepas clásicas", [
+            ("Reina pepiada", "Pollo desmechado, aguacate y mayonesa", 4.5, ["mas_pedido"], [RELLENO_AREPA, EXTRAS_AREPA, QUITAR]),
+            ("Pelúa", "Carne mechada y queso amarillo rallado", 5.0, ["mas_pedido"], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Dominó", "Caraotas negras y queso blanco rallado", 3.8, [], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Catira", "Pollo desmechado y queso amarillo", 4.8, [], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Sifrina", "Reina pepiada con queso amarillo", 5.2, ["nuevo"], [RELLENO_AREPA, EXTRAS_AREPA, QUITAR]),
+            ("Rumbera", "Pernil horneado y queso amarillo", 5.3, [], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Pabellón", "Carne mechada, caraotas, plátano y queso", 6.0, ["mas_pedido"], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("De queso de mano", "Queso de mano fresco", 4.0, [], [RELLENO_AREPA]),
+            ("Perico", "Huevo revuelto con tomate y cebolla", 3.5, [], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Viuda", "Arepa sola con mantequilla", 1.5, [], [RELLENO_AREPA]),
+        ]),
+        ("Arepas especiales", [
+            ("Llanera", "Carne asada, tomate, aguacate y queso de año", 6.5, [], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("Marinera", "Ensalada de mariscos", 7.5, [], [RELLENO_AREPA]),
+            ("Tumbarrancho", "Arepa frita rellena de mortadela, repollo y salsas", 4.5, ["picante"], [QUITAR]),
+            ("Vegetariana", "Plátano, caraotas, aguacate y queso blanco", 4.8, ["vegetariano"], [RELLENO_AREPA, EXTRAS_AREPA]),
+            ("La Esquina", "Mechada, pollo, chicharrón, aguacate y queso de mano", 8.5, ["nuevo"], [RELLENO_AREPA]),
+        ]),
+        ("Empanadas y tequeños", [
+            ("Empanada de carne", "Carne molida guisada", 2.0, [], []),
+            ("Empanada de pollo", "Pollo guisado", 2.0, [], []),
+            ("Empanada de queso", "Queso blanco", 1.8, [], []),
+            ("Empanada de cazón", "Cazón guisado al estilo oriental", 2.5, [], []),
+            ("Tequeños (6)", "Con salsa de ajo", 4.5, ["mas_pedido"], [("Salsa", 1, 2, [("Ajo", 0), ("Tártara", 0), ("Guasacaca", 0.5)])]),
+            ("Tequeños (12)", "Con dos salsas", 8.0, [], [("Salsa", 1, 2, [("Ajo", 0), ("Tártara", 0), ("Guasacaca", 0.5)])]),
+        ]),
+        ("Cachapas", [
+            ("Cachapa con queso de mano", "Maíz tierno y queso de mano", 6.0, [], [EXTRAS_AREPA]),
+            ("Cachapa con cochino frito", "Con queso de mano y cochino frito", 8.5, [], []),
+        ]),
+        ("Bebidas", [
+            ("Jugo natural", "Parchita, mango, fresa o guanábana", 2.5, [], [("Sabor", 1, 1, [("Parchita", 0), ("Mango", 0), ("Fresa", 0), ("Guanábana", 0.5)])]),
+            ("Papelón con limón", "Bien frío", 2.0, ["mas_pedido"], []),
+            ("Chicha", "Chicha de arroz con canela", 2.8, [], []),
+            ("Malta", "Botella 355 ml", 1.5, [], []),
+            ("Refresco", "Lata 355 ml", 1.5, [], []),
+            ("Café marrón", "Guayoyo, marrón o negrito", 1.2, [], []),
+        ]),
+        ("Postres", [
+            ("Quesillo", "Porción", 3.0, [], []),
+            ("Bienmesabe", "Porción", 3.5, ["nuevo"], []),
+        ]),
+    ],
+}
+
+PUNTO = ("Punto de la carne", 1, 1, [("Término medio", 0), ("Tres cuartos", 0), ("Bien cocida", 0)])
+EXTRAS_BURGER = ("Extras", 0, 4, [("Queso cheddar", 1.0), ("Tocineta", 1.5), ("Huevo", 0.8), ("Carne extra", 3.0), ("Pepinillos", 0.5)])
+PAPAS = ("Acompañante", 1, 1, [("Papas fritas", 0), ("Papas rústicas", 0.5), ("Aros de cebolla", 1.0)])
+
+BRASA = {
+    "slug": "brasaypan",
+    "name": "Brasa y Pan",
+    "tagline": "Hamburguesas a la brasa, pan hecho en casa",
+    "cuisine": "Hamburguesería",
+    "brand_color": "#1F7A5C",
+    "whatsapp": "584140000002",
+    "address": "C.C. Los Naranjos, feria, local 12",
+    "city": "Caracas",
+    "plan": "esencial",
+    "payment_mode": "whatsapp",
+    "prep_minutes": 25,
+    "min_order_usd_cents": 800,
+    "free_delivery_from_usd_cents": None,
+    "zones": [("El Hatillo", 2.0, 30), ("La Lagunita", 2.5, 35), ("Los Naranjos", 1.5, 25)],
+    "hours": [(d, time(12, 0), time(22, 30)) for d in range(1, 7)],  # cierra los lunes
+    "menu": [
+        ("Hamburguesas", [
+            ("Clásica", "Carne 150 g, queso, lechuga, tomate y salsa de la casa", 7.5, ["mas_pedido"], [PUNTO, PAPAS, EXTRAS_BURGER, QUITAR]),
+            ("Doble queso", "Doble carne, doble cheddar y cebolla caramelizada", 10.5, ["mas_pedido"], [PUNTO, PAPAS, EXTRAS_BURGER]),
+            ("La Brasa", "Carne, tocineta, queso de año y salsa barbecue", 11.0, ["nuevo"], [PUNTO, PAPAS, EXTRAS_BURGER]),
+            ("Criolla", "Carne, plátano, queso de mano y guasacaca", 10.0, [], [PUNTO, PAPAS, EXTRAS_BURGER]),
+            ("Picante", "Carne, jalapeños, pepper jack y salsa de ají", 9.5, ["picante"], [PUNTO, PAPAS, EXTRAS_BURGER]),
+            ("Pollo crispy", "Pechuga empanizada, repollo y mayonesa de ajo", 8.5, [], [PAPAS, EXTRAS_BURGER, QUITAR]),
+            ("Vegetal", "Medallón de garbanzo, aguacate y vegetales", 8.0, ["vegetariano"], [PAPAS, QUITAR]),
+            ("Junior", "Carne 100 g y queso, para los chamos", 5.5, [], [PAPAS]),
+        ]),
+        ("Perros y sándwiches", [
+            ("Perro caliente", "Con repollo, papitas y salsas", 3.5, [], [QUITAR]),
+            ("Perro especial", "Con tocineta, queso y papitas", 5.0, [], [QUITAR]),
+            ("Sándwich de pernil", "Pernil horneado en pan de la casa", 7.0, [], [PAPAS]),
+        ]),
+        ("Para compartir", [
+            ("Papas fritas", "Porción grande", 3.5, [], []),
+            ("Papas con queso y tocineta", "Cheddar fundido y tocineta", 6.0, ["mas_pedido"], []),
+            ("Aros de cebolla", "Con salsa ranch", 4.5, [], []),
+            ("Alitas (8)", "BBQ, búfalo o miel mostaza", 8.5, [], [("Salsa", 1, 1, [("BBQ", 0), ("Búfalo", 0), ("Miel mostaza", 0)])]),
+            ("Combo familiar", "4 clásicas, 2 papas grandes y 4 refrescos", 34.0, ["descuento"], []),
+        ]),
+        ("Bebidas", [
+            ("Refresco", "Lata 355 ml", 1.5, [], []),
+            ("Té frío", "Durazno o limón", 2.0, [], []),
+            ("Merengada", "Chocolate, fresa o vainilla", 4.0, [], [("Sabor", 1, 1, [("Chocolate", 0), ("Fresa", 0), ("Vainilla", 0)])]),
+            ("Agua", "600 ml", 1.0, [], []),
+            ("Cerveza", "Tercio", 2.0, [], []),
+        ]),
+        ("Postres", [
+            ("Brownie con helado", "Brownie tibio y helado de vainilla", 4.5, [], []),
+            ("Cheesecake", "De parchita", 4.0, ["nuevo"], []),
+        ]),
+    ],
+}
+
+
+def _cents(usd: float) -> int:
+    return int(round(usd * 100))
+
+
+async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
+    tenant = Tenant(
+        slug=data["slug"],
+        name=data["name"],
+        tagline=data["tagline"],
+        cuisine=data["cuisine"],
+        brand_color=data["brand_color"],
+        whatsapp=data["whatsapp"],
+        address=data["address"],
+        city=data["city"],
+        plan=data["plan"],
+        status="active",
+        payment_mode=data["payment_mode"],
+        prep_minutes=data["prep_minutes"],
+        min_order_usd_cents=data["min_order_usd_cents"],
+        free_delivery_from_usd_cents=data["free_delivery_from_usd_cents"],
+    )
+    session.add(tenant)
+    await session.flush()
+    tid = tenant.id
+
+    for i, (name, fee, eta) in enumerate(data["zones"]):
+        session.add(DeliveryZone(tenant_id=tid, name=name, fee_usd_cents=_cents(fee), eta_minutes=eta, position=i))
+    for weekday, opens, closes in data["hours"]:
+        session.add(BusinessHours(tenant_id=tid, weekday=weekday, opens_at=opens, closes_at=closes))
+
+    for ci, (cat_name, products) in enumerate(data["menu"]):
+        cat = Category(tenant_id=tid, name=cat_name, position=ci)
+        session.add(cat)
+        await session.flush()
+        for pi, (pname, desc, price, tags, groups) in enumerate(products):
+            product = Product(
+                tenant_id=tid,
+                category_id=cat.id,
+                name=pname,
+                description=desc,
+                price_usd_cents=_cents(price),
+                tags=tags,
+                position=pi,
+            )
+            for gi, (gname, gmin, gmax, opts) in enumerate(groups):
+                group = OptionGroup(tenant_id=tid, name=gname, min_select=gmin, max_select=gmax, position=gi)
+                group.options = [
+                    Option(tenant_id=tid, name=oname, price_delta_usd_cents=_cents(extra), position=oi)
+                    for oi, (oname, extra) in enumerate(opts)
+                ]
+                product.option_groups.append(group)
+            session.add(product)
+    return tenant
+
+
+async def _user(session, email: str, name: str, superadmin: bool = False) -> User:  # noqa: ANN001
+    user = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+    if user is None:
+        user = User(email=email, full_name=name, is_superadmin=superadmin, password_hash="")
+        session.add(user)
+    user.password_hash = hash_password(settings.seed_password)
+    await session.flush()
+    return user
+
+
+async def main() -> None:
+    async with SessionLocal() as session:
+        slugs = [LA_ESQUINA["slug"], BRASA["slug"]]
+        await session.execute(delete(Tenant).where(Tenant.slug.in_(slugs)))
+        await session.flush()
+
+        esquina = await _create_store(session, LA_ESQUINA)
+        brasa = await _create_store(session, BRASA)
+
+        await _user(session, "admin@cuadrefly.test", "Equipo CuadreFly", superadmin=True)
+        owner1 = await _user(session, "dueno@laesquina.test", "Dueño La Esquina")
+        owner2 = await _user(session, "dueno@brasaypan.test", "Dueña Brasa y Pan")
+        session.add(Membership(user_id=owner1.id, tenant_id=esquina.id, role="owner"))
+        session.add(Membership(user_id=owner2.id, tenant_id=brasa.id, role="owner"))
+
+        today = datetime.now(TZ).date()
+        rate = (await session.execute(select(ExchangeRate).where(ExchangeRate.day == today))).scalar_one_or_none()
+        if rate is None:
+            session.add(ExchangeRate(day=today, rate=DEMO_RATE, source="demo"))
+
+        await session.commit()
+
+        n1 = sum(len(p) for _, p in LA_ESQUINA["menu"])
+        n2 = sum(len(p) for _, p in BRASA["menu"])
+        print(f"Listo: {esquina.name} ({n1} platos) y {brasa.name} ({n2} platos). Tasa {DEMO_RATE}.")
+        print("Usuarios: admin@cuadrefly.test, dueno@laesquina.test, dueno@brasaypan.test")
+        print("Contraseña: la de SEED_PASSWORD (.env)")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

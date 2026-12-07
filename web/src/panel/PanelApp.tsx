@@ -1,0 +1,152 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { api, ApiError, session } from '../lib/api'
+import type { Me } from '../lib/types'
+import MenuEditor from './MenuEditor'
+
+export default function PanelApp() {
+  const [me, setMe] = useState<Me | null>(null)
+  const [checking, setChecking] = useState(Boolean(session.token))
+
+  useEffect(() => {
+    if (!session.token) return
+    api<Me>('/api/auth/me', { auth: true })
+      .then(setMe)
+      .catch(() => session.set(null))
+      .finally(() => setChecking(false))
+  }, [])
+
+  if (checking) return <main className="panel-shell" aria-busy="true" />
+  if (!me) return <Login onLogin={setMe} />
+
+  const logout = () => {
+    session.set(null)
+    setMe(null)
+  }
+
+  return (
+    <Routes>
+      <Route index element={<StoreChooser me={me} onLogout={logout} />} />
+      <Route path=":slug/*" element={<PanelStore me={me} onLogout={logout} />} />
+    </Routes>
+  )
+}
+
+function Login({ onLogin }: { onLogin: (me: Me) => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<{ access_token: string; me: Me }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      })
+      session.set(res.access_token)
+      onLogin(res.me)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No pudimos entrar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="login">
+      <form className="login-card" onSubmit={submit}>
+        <p className="brand-word">CuadreFly</p>
+        <h1>Entra a tu panel</h1>
+        <label>
+          Correo
+          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Contraseña
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary" disabled={busy}>
+          {busy ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+    </main>
+  )
+}
+
+function StoreChooser({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  if (me.stores.length === 1) return <Navigate to={me.stores[0].slug} replace />
+  return (
+    <main className="panel-shell">
+      <PanelHeader title="Elige una tienda" me={me} onLogout={onLogout} />
+      {me.stores.length === 0 && (
+        <p className="empty">
+          {me.is_superadmin
+            ? 'Como superadmin puedes entrar a cualquier tienda: /panel/laesquina o /panel/brasaypan.'
+            : 'Tu usuario todavía no tiene una tienda asignada.'}
+        </p>
+      )}
+      <ul className="store-choices">
+        {me.stores.map((s) => (
+          <li key={s.slug}>
+            <a href={`/panel/${s.slug}`} style={{ borderLeftColor: s.brand_color }}>
+              {s.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </main>
+  )
+}
+
+function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const { slug = '' } = useParams()
+  const navigate = useNavigate()
+  const store = me.stores.find((s) => s.slug === slug)
+  const title = store?.name ?? (me.is_superadmin ? `${slug} (soporte)` : slug)
+
+  return (
+    <main className="panel-shell">
+      <PanelHeader
+        title={title}
+        me={me}
+        onLogout={() => {
+          onLogout()
+          navigate('/panel')
+        }}
+      />
+      <MenuEditor slug={slug} />
+    </main>
+  )
+}
+
+function PanelHeader({ title, me, onLogout }: { title: string; me: Me; onLogout: () => void }) {
+  return (
+    <header className="panel-header">
+      <div>
+        <p className="brand-word">CuadreFly</p>
+        <h1>{title}</h1>
+      </div>
+      <div className="panel-user">
+        <span>{me.full_name}</span>
+        <button className="btn btn-ghost" onClick={onLogout}>
+          Salir
+        </button>
+      </div>
+    </header>
+  )
+}

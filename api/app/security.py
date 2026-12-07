@@ -1,0 +1,58 @@
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pwdlib import PasswordHash
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .config import settings
+from .db import get_session
+from .models import User
+
+_hasher = PasswordHash.recommended()
+_bearer = HTTPBearer(auto_error=False)
+_ALGO = "HS256"
+
+
+def hash_password(password: str) -> str:
+    return _hasher.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return _hasher.verify(password, password_hash)
+
+
+def create_access_token(user_id: uuid.UUID) -> str:
+    now = datetime.now(UTC)
+    payload = {"sub": str(user_id), "iat": now, "exp": now + timedelta(minutes=settings.jwt_ttl_minutes)}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=_ALGO)
+
+
+_UNAUTHORIZED = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Tu sesión venció. Vuelve a entrar.",
+    headers={"WWW-Authenticate": "Bearer"},
+)
+
+
+async def current_user(
+    creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> User:
+    if creds is None:
+        raise _UNAUTHORIZED
+    try:
+        payload = jwt.decode(creds.credentials, settings.jwt_secret, algorithms=[_ALGO])
+        user_id = uuid.UUID(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise _UNAUTHORIZED from None
+    user = await session.get(User, user_id)
+    if user is None or not user.is_active:
+        raise _UNAUTHORIZED
+    return user
+
+
+CurrentUser = Annotated[User, Depends(current_user)]
