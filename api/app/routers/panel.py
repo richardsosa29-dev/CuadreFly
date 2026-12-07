@@ -1,17 +1,18 @@
 """Panel del restaurante. Cada ruta recibe el comercio en la URL y `PanelTenant` verifica el acceso."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 
 from .. import events
 from ..hours import TZ, format_when
-from ..models import Category, DeliveryZone, Order, Payment, Product
+from ..models import Category, DeliveryZone, ExchangeRate, Order, Payment, Product
 from ..orders import PAYMENT_LABELS, format_phone
+from ..rates import rate_str
 from ..tenancy import PanelTenant
 
 router = APIRouter(prefix="/api/panel/{slug}", tags=["panel"])
@@ -178,6 +179,135 @@ async def payments(ctx: PanelTenant) -> list[PanelPayment]:
         )
         for p, number in rows
     ]
+
+
+# --- Caja --------------------------------------------------------------------------
+
+COUNTED = ("new", "preparing", "ready", "on_the_way", "delivered")
+
+
+class MethodTotal(BaseModel):
+    method: str
+    label: str
+    orders: int
+    usd_cents: int
+    bs_cents: int
+    # Parte de lo anterior confirmada sola por R4; el resto lo verifica el comercio.
+    confirmed_bs_cents: int
+
+
+class TopProduct(BaseModel):
+    name: str
+    quantity: int
+    usd_cents: int
+
+
+class HourBucket(BaseModel):
+    hour: int
+    orders: int
+    usd_cents: int
+
+
+class CashSummary(BaseModel):
+    day: date
+    rate: str | None
+    orders: int
+    sales_usd_cents: int
+    sales_bs_cents: int
+    average_usd_cents: int
+    discounts_usd_cents: int
+    delivery_fees_usd_cents: int
+    delivery_orders: int
+    pickup_orders: int
+    delivered_orders: int
+    cancelled_orders: int
+    cancelled_usd_cents: int
+    pending_payment_orders: int
+    unmatched_payments: int
+    unmatched_bs_cents: int
+    by_method: list[MethodTotal]
+    by_hour: list[HourBucket]
+    top_products: list[TopProduct]
+
+
+@router.get("/summary", response_model=CashSummary)
+async def summary(ctx: PanelTenant, day: date | None = None) -> CashSummary:
+    """Cierre de caja de un día (hora de Caracas). Cuenta los pedidos aceptados, no los
+    cancelados ni los que esperan su Pago Móvil; cada uno en Bs a la tasa con que se hizo."""
+    day = day or datetime.now(TZ).date()
+    start = datetime.combine(day, time.min, TZ)
+    end = start + timedelta(days=1)
+    in_day = (Order.created_at >= start, Order.created_at < end)
+
+    rows = (await ctx.session.execute(ctx.select(Order).where(*in_day))).scalars().all()
+    counted = [o for o in rows if o.status in COUNTED]
+    cancelled = [o for o in rows if o.status == "cancelled"]
+
+    methods: dict[str, MethodTotal] = {}
+    hours: dict[int, HourBucket] = {}
+    products: dict[str, TopProduct] = {}
+    for o in counted:
+        m = methods.setdefault(
+            o.payment_method,
+            MethodTotal(
+                method=o.payment_method,
+                label=PAYMENT_LABELS.get(o.payment_method, o.payment_method),
+                orders=0,
+                usd_cents=0,
+                bs_cents=0,
+                confirmed_bs_cents=0,
+            ),
+        )
+        m.orders += 1
+        m.usd_cents += o.total_usd_cents
+        m.bs_cents += o.total_bs_cents
+        if o.paid_at:
+            m.confirmed_bs_cents += o.total_bs_cents
+        h = o.created_at.astimezone(TZ).hour
+        bucket = hours.setdefault(h, HourBucket(hour=h, orders=0, usd_cents=0))
+        bucket.orders += 1
+        bucket.usd_cents += o.total_usd_cents
+        for i in o.items:
+            p = products.setdefault(i.name, TopProduct(name=i.name, quantity=0, usd_cents=0))
+            p.quantity += i.quantity
+            p.usd_cents += i.line_total_usd_cents
+
+    unmatched = (
+        await ctx.session.execute(
+            select(func.count(), func.coalesce(func.sum(Payment.amount_bs_cents), 0)).where(
+                Payment.tenant_id == ctx.tenant_id,
+                Payment.status == "unmatched",
+                Payment.received_at >= start,
+                Payment.received_at < end,
+            )
+        )
+    ).one()
+    rate = (
+        await ctx.session.execute(select(ExchangeRate.rate).where(ExchangeRate.day == day))
+    ).scalar_one_or_none()
+
+    sales_usd = sum(o.total_usd_cents for o in counted)
+    return CashSummary(
+        day=day,
+        rate=rate_str(rate) if rate is not None else None,
+        orders=len(counted),
+        sales_usd_cents=sales_usd,
+        sales_bs_cents=sum(o.total_bs_cents for o in counted),
+        average_usd_cents=round(sales_usd / len(counted)) if counted else 0,
+        discounts_usd_cents=sum(o.discount_usd_cents for o in counted),
+        delivery_fees_usd_cents=sum(o.delivery_fee_usd_cents for o in counted),
+        delivery_orders=sum(1 for o in counted if o.fulfillment == "delivery"),
+        pickup_orders=sum(1 for o in counted if o.fulfillment == "pickup"),
+        delivered_orders=sum(1 for o in counted if o.status == "delivered"),
+        cancelled_orders=len(cancelled),
+        cancelled_usd_cents=sum(o.total_usd_cents for o in cancelled),
+        pending_payment_orders=sum(1 for o in rows if o.status == "pending_payment"),
+        unmatched_payments=unmatched[0],
+        unmatched_bs_cents=unmatched[1],
+        by_method=sorted(methods.values(), key=lambda m: -m.usd_cents),
+        by_hour=sorted(hours.values(), key=lambda b: b.hour),
+        top_products=sorted(products.values(), key=lambda p: (-p.quantity, -p.usd_cents))[:5],
+    )
 
 
 def _order(o: Order, zones: dict[uuid.UUID, str]) -> PanelOrder:

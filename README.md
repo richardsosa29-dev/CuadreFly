@@ -49,4 +49,6 @@ Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en L
 - Pago Móvil conciliado: en La Esquina, «Pagar en línea» muestra el monto exacto en Bs con la tasa congelada 15 min. El aviso de R4 (`/r4/R4consulta`, `/r4/R4notifica`) se guarda una sola vez por referencia y concilia el pedido por cédula y monto exacto; si no calza, queda «sin pedido» y el cliente lo asocia pegando la referencia. El panel recibe todo en vivo por WebSocket (Redis pub/sub) y tiene la pestaña Pagos.
 - Simulador de R4 (`R4_MODE=simulator`): botón «Demo: simular el Pago Móvil» en la pantalla de pago y la página `/banco` para mandar un pago con otra cédula u otro monto. Los nombres de campo del aviso son provisionales hasta tener la guía R4 Conecta v3.1; solo cambian `api/app/r4/adapter.py` y el simulador.
 
-Siguiente: resumen de caja en el panel (ventas en $ y Bs, cobros por método).
+- Caja en el panel (`/panel/:slug/caja`, `GET /api/panel/:slug/summary?day=`): ventas del día en $ y en Bs (cada pedido a su tasa), ticket promedio, cobros por método con lo conciliado por R4, pedidos que esperan pago y pagos sin pedido, ventas por hora y lo más pedido. Se puede ver cualquier día anterior y se actualiza en vivo. No cuenta los cancelados ni los que esperan su Pago Móvil.
+
+Siguiente: superadmin «crear tienda» e importar el menú desde CSV.

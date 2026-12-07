@@ -1832,6 +1832,146 @@ main + .bottom-action {
   letter-spacing: 0.02em;
 }
 
+/* --- Caja ------------------------------------------------------------------ */
+
+.cash-day {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.cash-day h2 {
+  font: 800 22px var(--font-display);
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.cash-day small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cash-day .btn {
+  min-width: 44px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.kpi-hero strong {
+  color: var(--text);
+  font-size: 32px;
+}
+
+.cash-grid {
+  display: grid;
+  gap: 8px 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .cash-grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.data-table tfoot th {
+  border-top: 2px solid var(--line);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cash-notes {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.hour-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 160px;
+  padding: 12px 12px 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-x: auto;
+}
+
+.hour-bar {
+  flex: 1 0 36px;
+  max-width: 64px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  cursor: default;
+}
+
+.hour-fill {
+  display: block;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+  margin: 0 4px;
+  transition: opacity 0.15s;
+}
+
+.hour-bar:hover .hour-fill {
+  opacity: 0.8;
+}
+
+.hour-value,
+.hour-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hour-value {
+  color: var(--text);
+  font-weight: 600;
+  min-height: 16px;
+}
+
+.hour-label {
+  border-top: 1px solid var(--line);
+  padding: 4px 0 8px;
+}
+
+.top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.top-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.top-list li + li {
+  border-top: 1px solid #ece0cf;
+}
+
+.top-list .num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* --- Índice local ---------------------------------------------------------- */
 
 .dev-index {

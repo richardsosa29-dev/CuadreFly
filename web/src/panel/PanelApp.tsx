@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, session } from '../lib/api'
 import type { Me } from '../lib/types'
+import CashPanel from './CashPanel'
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PaymentsPanel from './PaymentsPanel'
@@ -135,11 +136,13 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <NavLink end to={`/panel/${slug}`}>
           Pedidos
         </NavLink>
+        <NavLink to={`/panel/${slug}/caja`}>Caja</NavLink>
         <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>
         <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
       </nav>
       <Routes>
         <Route index element={<OrdersBoard slug={slug} />} />
+        <Route path="caja" element={<CashPanel slug={slug} />} />
         <Route path="pagos" element={<PaymentsPanel slug={slug} />} />
         <Route path="menu" element={<MenuEditor slug={slug} />} />
       </Routes>
