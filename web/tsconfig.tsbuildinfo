@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/lib/api.ts","./src/lib/cart.ts","./src/lib/format.ts","./src/lib/types.ts","./src/panel/MenuEditor.tsx","./src/panel/PanelApp.tsx","./src/store/ProductSheet.tsx","./src/store/StorePage.tsx","./src/store/useStorefront.ts"],"version":"5.8.3"}
