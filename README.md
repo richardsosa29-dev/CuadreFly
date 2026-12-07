@@ -28,7 +28,7 @@ docker compose exec api python -m app.seed
 | Banco simulado (R4) | http://localhost:5173/banco |
 | API y documentación | http://localhost:8010/docs |
 
-Usuarios de prueba (los crea el seed): `admin@cuadrefly.test` (superadmin), `dueno@laesquina.test` y `dueno@brasaypan.test`. La contraseña es `SEED_PASSWORD` de `.env.example`.
+Usuarios de prueba (los crea el seed): `admin@cuadrefly.test` (superadmin), `dueno@laesquina.test` y `dueno@brasaypan.test` (dueños), `caja@laesquina.test` (caja) y `cocina@laesquina.test` (cocina). La contraseña es `SEED_PASSWORD` de `.env.example`.
 
 Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 
@@ -37,6 +37,9 @@ Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 - **Aislamiento por comercio:** toda tabla de un comercio hereda `TenantScoped` y se consulta con `TenantContext` (`api/app/tenancy.py`), que filtra por `tenant_id`. Lo de otro comercio responde 404.
 - **Montos:** céntimos enteros. Bs = $ × tasa, redondeado al céntimo (`api/app/money.py`); la web usa la misma regla.
 - **Tasa BCV:** se guarda por día en `exchange_rates`; cada pedido y pago guarda la tasa aplicada.
+- **Roles en el panel** (`TenantContext.require_role` en la API, `web/src/panel/roles.ts` en la web): dueño y gerente lo pueden todo; caja no cambia precios, no importa el menú ni ve la Caja del día; cocina solo ve pedidos y menú, mueve pedidos a «preparando» y «listo» y marca platos agotados.
+- **Referencia de pago:** para asociar un Pago Móvil sin pedido, el cliente da la referencia completa (mínimo 6 dígitos, sin contar ceros a la izquierda) y el teléfono desde el que pagó; el monto debe ser el exacto del pedido. Máximo 5 intentos por pedido y 30 por IP cada hora; si no calza, el mensaje no dice qué dato falló.
+- **Letra y contraste:** los tamaños de letra van en `rem` (siguen el ajuste del teléfono, también Dynamic Type en iPhone). El texto sobre el color de la tienda se elige con `onColor` y los textos del color de marca usan `--brand-ink` (`web/src/lib/format.ts`), siempre con contraste de al menos 4,5:1.
 - **Migraciones:** `docker compose run --rm api alembic revision --autogenerate -m "mensaje"`; se aplican solas al arrancar la API.
 
 ## Estado
@@ -54,4 +57,6 @@ Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en L
 - Superadmin (`/panel/admin`, `api/app/routers/admin.py`): lista de tiendas con filtros por estado, alta de tienda con su dueño (la contraseña temporal se muestra una sola vez y el dueño debe cambiarla al entrar) y cambio de estado prueba/activa/suspendida. Un correo que ya tiene cuenta solo se vincula si se confirma.
 - Importar el menú desde CSV (pestaña Menú → «Importar desde Excel», `api/app/routers/menu_import.py`): plantilla descargable, lee archivos de Excel en español (Windows-1252 y «;») y de Google Sheets, vista previa fila por fila y aplicar todo o nada. Lo aplicado es exactamente lo previsualizado: si el menú cambió entre medio, pide revisar de nuevo.
 
-Siguiente: arreglos de la revisión de seguridad y accesibilidad que se decidan.
+- Revisión de seguridad y accesibilidad: arreglados la referencia de pago, los roles del panel, la letra que crece, el contraste y la barra del carrito con letra grande.
+
+Siguiente: los demás puntos de la revisión que se decidan.

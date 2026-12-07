@@ -13,7 +13,7 @@ from ..hours import TZ, format_when
 from ..models import Category, DeliveryZone, ExchangeRate, Order, Payment, Product
 from ..orders import PAYMENT_LABELS, format_phone
 from ..rates import rate_str
-from ..tenancy import PanelTenant
+from ..tenancy import CASHIERS, MANAGERS, PanelTenant
 
 router = APIRouter(prefix="/api/panel/{slug}", tags=["panel"])
 
@@ -51,6 +51,8 @@ async def menu(ctx: PanelTenant) -> list[PanelCategory]:
 @router.patch("/products/{product_id}", response_model=PanelProduct)
 async def update_product(ctx: PanelTenant, product_id: uuid.UUID, data: ProductPatch) -> PanelProduct:
     product = await ctx.get_or_404(Product, product_id, "Este producto no existe.")
+    if data.price_usd_cents is not None and data.price_usd_cents != product.price_usd_cents:
+        ctx.require_role(MANAGERS, "Solo el dueño o el gerente pueden cambiar precios.")
     if data.price_usd_cents is not None:
         product.price_usd_cents = data.price_usd_cents
     if data.is_available is not None:
@@ -70,6 +72,8 @@ NEXT_STATUS: dict[str, set[str]] = {
     "ready": {"on_the_way", "delivered"},
     "on_the_way": {"delivered"},
 }
+# La cocina prepara: no cancela, no entrega ni cobra.
+KITCHEN_STATUSES = {"preparing", "ready"}
 
 
 class PanelOrderItem(BaseModel):
@@ -121,6 +125,10 @@ async def orders(ctx: PanelTenant) -> list[PanelOrder]:
 @router.patch("/orders/{order_id}", response_model=PanelOrder)
 async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -> PanelOrder:
     order = await ctx.get_or_404(Order, order_id, "Ese pedido no existe.")
+    if ctx.role == "kitchen" and data.status not in KITCHEN_STATUSES:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "La cocina solo pasa pedidos a «En preparación» y «Listo»."
+        )
     allowed = NEXT_STATUS.get(order.status, set())
     if data.status not in allowed:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ese cambio de estado no es posible para este pedido.")
@@ -153,6 +161,7 @@ class PanelPayment(BaseModel):
 @router.get("/payments", response_model=list[PanelPayment])
 async def payments(ctx: PanelTenant) -> list[PanelPayment]:
     """Movimientos de hoy, más los pagos sin pedido que sigan pendientes de días anteriores."""
+    ctx.require_role(CASHIERS, "Los pagos los ven el dueño, el gerente y la caja.")
     start_of_day = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
     rows = (
         await ctx.session.execute(
@@ -234,6 +243,7 @@ class CashSummary(BaseModel):
 async def summary(ctx: PanelTenant, day: date | None = None) -> CashSummary:
     """Cierre de caja de un día (hora de Caracas). Cuenta los pedidos aceptados, no los
     cancelados ni los que esperan su Pago Móvil; cada uno en Bs a la tasa con que se hizo."""
+    ctx.require_role(MANAGERS, "El cierre de caja lo ven el dueño y el gerente.")
     day = day or datetime.now(TZ).date()
     start = datetime.combine(day, time.min, TZ)
     end = start + timedelta(days=1)

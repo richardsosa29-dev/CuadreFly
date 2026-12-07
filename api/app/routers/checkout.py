@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime, timedelta
 from urllib.parse import quote as urlquote
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 
 from .. import events
 from ..config import settings
@@ -19,6 +20,7 @@ from ..orders import (
     Quote,
     create_order,
     format_phone,
+    normalize_phone,
     quote,
     slot_availability,
     whatsapp_message,
@@ -106,7 +108,18 @@ class OrderOut(BaseModel):
 
 
 class ReferenceIn(BaseModel):
-    reference: str = Field(min_length=4, max_length=20)
+    reference: str = Field(min_length=4, max_length=30)
+    # Teléfono desde el que se hizo el Pago Móvil: segundo dato que solo conoce quien pagó.
+    payer_phone: str = Field(min_length=7, max_length=20)
+
+
+# Intentos de asociar un pago por referencia, por hora.
+REFERENCE_TRIES_PER_ORDER = 5
+REFERENCE_TRIES_PER_IP = 30
+_NO_MATCH = (
+    "No encontramos un Pago Móvil con esa referencia, ese teléfono y el monto de tu pedido. "
+    "Revisa los datos tal como aparecen en tu banco o escribe al restaurante."
+)
 
 
 def _quote_out(q: Quote, free_from: int | None) -> QuoteOut:
@@ -172,38 +185,45 @@ async def track_order(ctx: PublicTenant, order_id: uuid.UUID) -> OrderOut:
 
 
 @router.post("/orders/{order_id}/reference", response_model=OrderOut)
-async def attach_reference(ctx: PublicTenant, order_id: uuid.UUID, data: ReferenceIn) -> OrderOut:
-    """El cliente pagó desde otra cédula (o el banco no la mandó): asocia el pago por su referencia."""
+async def attach_reference(
+    ctx: PublicTenant, order_id: uuid.UUID, data: ReferenceIn, request: Request
+) -> OrderOut:
+    """El cliente pagó desde otra cédula (o el banco no la mandó): asocia el pago con la referencia
+    completa y el teléfono desde el que pagó. Los intentos están limitados y todos los fallos dan el
+    mismo mensaje, para que no se pueda adivinar ni reclamar el pago de otra persona."""
     order = await _pending_order(ctx, order_id)
-    ref = "".join(ch for ch in data.reference if ch.isdigit())
-    if len(ref) < 4:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe el número de referencia del pago.")
-    # Los bancos muestran a veces solo los últimos dígitos: se acepta el final de la referencia.
-    candidates = (
+    ip = request.client.host if request.client else "desconocida"
+    await _count_try(f"reftry:order:{order.id}", REFERENCE_TRIES_PER_ORDER)
+    await _count_try(f"reftry:ip:{ip}", REFERENCE_TRIES_PER_IP)
+
+    ref = "".join(ch for ch in data.reference if ch.isdigit()).lstrip("0")
+    phone = normalize_phone(data.payer_phone)
+    if len(ref) < 6:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Escribe la referencia completa del pago, tal como aparece en tu banco.",
+        )
+    if phone is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe el teléfono desde el que pagaste, por ejemplo 0414-555-1234."
+        )
+    payment = (
         await ctx.session.execute(
             ctx.select(Payment)
-            .where(Payment.method == "pago_movil", Payment.reference.endswith(ref))
+            .where(
+                Payment.method == "pago_movil",
+                Payment.status == "unmatched",
+                func.ltrim(Payment.reference, "0") == ref,
+                Payment.amount_bs_cents == order.total_bs_cents,
+            )
             .order_by(Payment.received_at.desc())
-            .limit(2)
+            .limit(1)
             .with_for_update()
         )
-    ).scalars().all()
-    if not candidates:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            "Aún no vemos ese pago. Si acabas de pagar, espera un minuto e intenta de nuevo, o escribe al restaurante.",
-        )
-    if len(candidates) > 1:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Escribe la referencia completa, tal como aparece en tu banco.")
-    payment = candidates[0]
-    if payment.status != "unmatched":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Ese pago ya está asociado a otro pedido. Escribe al restaurante.")
-    if payment.amount_bs_cents != order.total_bs_cents:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"Ese pago fue por {_bs(payment.amount_bs_cents)} y tu pedido es de {_bs(order.total_bs_cents)}. "
-            "Escribe al restaurante para resolverlo.",
-        )
+    ).scalar_one_or_none()
+    # El teléfono se exige si el banco lo mandó; la respuesta es la misma falle lo que falle.
+    if payment is None or (payment.payer_phone and payment.payer_phone != phone):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_MATCH)
     mark_paid(order, payment, datetime.now(TZ))
     await ctx.session.commit()
     await events.publish(ctx.tenant_id, "order.paid", order_id=str(order.id), number=order.number)
@@ -237,8 +257,22 @@ async def _r4_credentials(ctx: PublicTenant) -> R4Credentials | None:
     return (await ctx.session.execute(ctx.select(R4Credentials))).scalar_one_or_none()
 
 
-def _bs(cents: int) -> str:
-    return "Bs. " + f"{cents // 100:,}".replace(",", ".") + f",{cents % 100:02d}"
+async def _count_try(key: str, limit: int) -> None:
+    """Cuenta un intento en una ventana de una hora; al pasar el límite responde 429.
+    Sin Redis no se puede contar, y se prefiere frenar a dejar pasar intentos sin límite."""
+    try:
+        tries = await events.redis().incr(key)
+        if tries == 1:
+            await events.redis().expire(key, 3600)
+    except Exception as exc:  # noqa: BLE001 - Redis caído
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "No pudimos revisar el pago ahora. Intenta en un minuto."
+        ) from exc
+    if tries > limit:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Hiciste demasiados intentos. Espera una hora o escribe al restaurante con tu comprobante.",
+        )
 
 
 async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:

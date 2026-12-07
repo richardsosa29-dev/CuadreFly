@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { usd } from '../lib/format'
 import MenuImport from './MenuImport'
+import { isManager, type Role } from './roles'
 
 type PanelProduct = {
   id: string
@@ -14,7 +15,8 @@ type PanelProduct = {
 type PanelCategory = { id: string; name: string; products: PanelProduct[] }
 
 /** Menú del panel: cambiar precio en $ y disponibilidad. La tienda recalcula los Bs con la tasa del día. */
-export default function MenuEditor({ slug }: { slug: string }) {
+export default function MenuEditor({ slug, role }: { slug: string; role: Role }) {
+  const manager = isManager(role)
   const [menu, setMenu] = useState<PanelCategory[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
@@ -46,7 +48,7 @@ export default function MenuEditor({ slug }: { slug: string }) {
       <div className="menu-editor-head">
         <h2>Menú y productos</h2>
         <div className="menu-editor-actions">
-          {!importing && (
+          {manager && !importing && (
             <button type="button" className="btn btn-ghost" onClick={() => setImporting(true)}>
               Importar desde Excel
             </button>
@@ -65,7 +67,7 @@ export default function MenuEditor({ slug }: { slug: string }) {
           <h3>{c.name}</h3>
           <ul>
             {c.products.map((p) => (
-              <ProductRow key={p.id} slug={slug} product={p} onSaved={replace} />
+              <ProductRow key={p.id} slug={slug} product={p} canEditPrice={manager} onSaved={replace} />
             ))}
           </ul>
         </div>
@@ -77,10 +79,12 @@ export default function MenuEditor({ slug }: { slug: string }) {
 function ProductRow({
   slug,
   product,
+  canEditPrice,
   onSaved,
 }: {
   slug: string
   product: PanelProduct
+  canEditPrice: boolean
   onSaved: (p: PanelProduct) => void
 }) {
   const [price, setPrice] = useState(centsToInput(product.price_usd_cents))
@@ -120,17 +124,21 @@ function ProductRow({
   return (
     <li className={`editor-row ${product.is_available ? '' : 'unavailable'}`}>
       <span className="editor-name">{product.name}</span>
-      <label className="price-input">
-        <span aria-hidden="true">$</span>
-        <input
-          inputMode="decimal"
-          aria-label={`Precio de ${product.name} en dólares`}
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          onBlur={commitPrice}
-          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-        />
-      </label>
+      {canEditPrice ? (
+        <label className="price-input">
+          <span aria-hidden="true">$</span>
+          <input
+            inputMode="decimal"
+            aria-label={`Precio de ${product.name} en dólares`}
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            onBlur={commitPrice}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+        </label>
+      ) : (
+        <span className="price-readonly">{usd(product.price_usd_cents)}</span>
+      )}
       <label className="switch">
         <input
           type="checkbox"

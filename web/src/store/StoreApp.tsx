@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useCart } from '../lib/cart'
-import { onColor } from '../lib/format'
+import { brandInk, onColor } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
 import CartPage from './CartPage'
 import CheckoutPage from './CheckoutPage'
@@ -55,6 +55,7 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
   const style = {
     '--brand': data.store.brand_color,
     '--on-brand': onColor(data.store.brand_color),
+    '--brand-ink': brandInk(data.store.brand_color),
   } as CSSProperties
 
   return (

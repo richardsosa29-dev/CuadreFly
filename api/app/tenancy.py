@@ -21,6 +21,12 @@ T = TypeVar("T")
 
 STORE_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No encontramos esta tienda.")
 
+# Puestos del personal (Membership.role) y qué grupos pueden qué.
+#   owner / manager: todo; cashier: pedidos y pagos; kitchen: preparar pedidos y marcar agotados.
+MANAGERS = frozenset({"owner", "manager", "superadmin"})
+CASHIERS = MANAGERS | {"cashier"}
+ALL_STAFF = CASHIERS | {"kitchen"}
+
 
 @dataclass
 class TenantContext:
@@ -51,6 +57,11 @@ class TenantContext:
         obj.tenant_id = self.tenant.id  # type: ignore[attr-defined]
         self.session.add(obj)
         return obj
+
+    def require_role(self, allowed: frozenset[str], detail: str = "Tu puesto no tiene permiso para esto.") -> None:
+        """403 si el puesto de quien entra al panel no está en `allowed`."""
+        if self.role not in allowed:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 async def _tenant_by_slug(session: AsyncSession, slug: str) -> Tenant | None:

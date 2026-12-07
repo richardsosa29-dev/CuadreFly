@@ -5,12 +5,15 @@
   --line: #dccbb4;
   --text: #4a2e24;
   --muted: #6e5847;
-  --accent: #f05a2b;
+  --accent: #f05a2b; /* solo decorativo: barras, bordes */
+  --accent-strong: #c2410c; /* fondo de botones con texto blanco (5,2:1) */
+  --accent-ink: #9a3412; /* texto naranja sobre el fondo beige */
   --danger-bg: #f7d3c3;
   --danger: #a8381a;
   --ok-bg: #dcf2e3;
   --ok: #166534;
-  --brand: var(--accent);
+  --brand: var(--accent-strong);
+  --brand-ink: var(--accent-ink);
   --on-brand: #ffffff;
   --radius: 16px;
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
@@ -23,7 +26,19 @@
 }
 
 html {
+  /* Los tamaños van en rem: crecen con la letra que elija la persona en el navegador o el sistema. */
+  font-size: 100%;
+  /* La barra de categorías es fija arriba: al saltar a una sección no la tapa. */
+  scroll-padding-top: 4.5rem;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iPhone y iPad: seguir el tamaño de letra del sistema (Ajustes → Pantalla → Tamaño del texto). */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+  }
 }
 
 body {
@@ -31,7 +46,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.4;
   -webkit-tap-highlight-color: transparent;
 }
@@ -96,8 +111,8 @@ a {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
   color: #fff;
 }
 
@@ -117,7 +132,8 @@ a {
   max-width: 560px;
   margin: 0 auto;
   min-height: 100dvh;
-  padding-bottom: 96px;
+  /* Deja sitio a la barra del carrito; crece con la letra. */
+  padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
 }
 
 .store-hero {
@@ -137,8 +153,8 @@ a {
   height: 56px;
   border-radius: 16px;
   background: var(--surface);
-  color: var(--brand);
-  font: 800 26px var(--font-display);
+  color: var(--brand-ink);
+  font: 800 1.625rem var(--font-display);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -151,19 +167,19 @@ a {
 }
 
 .store-id h1 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 
 .store-id p {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   opacity: 0.9;
 }
 
 .rate-chip {
   align-self: start;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 4px 8px;
   border-radius: 999px;
@@ -215,7 +231,7 @@ a {
 
 .fulfillment-info {
   margin: -8px 0 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -226,7 +242,7 @@ a {
   border-radius: 14px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 16px; /* evita el zoom automático en iOS */
+  font-size: 1rem; /* evita el zoom automático en iOS */
 }
 
 .chips {
@@ -251,14 +267,14 @@ a {
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
 }
 
 section h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 800;
   margin-bottom: 10px;
 }
@@ -278,7 +294,7 @@ section h2 {
 
 .popular-card {
   flex: none;
-  width: 132px;
+  width: 8.25rem;
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: var(--radius);
@@ -296,7 +312,7 @@ section h2 {
 
 .popular-name {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .product-list {
@@ -338,7 +354,7 @@ section h2 {
 }
 
 .product-desc {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -354,7 +370,7 @@ section h2 {
 }
 
 .price-bs {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -369,7 +385,7 @@ section h2 {
 }
 
 .tag {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -399,8 +415,8 @@ section h2 {
   display: grid;
   place-items: center;
   background: color-mix(in srgb, var(--brand) 14%, var(--surface));
-  color: var(--brand);
-  font: 800 28px var(--font-display);
+  color: var(--brand-ink);
+  font: 800 1.75rem var(--font-display);
 }
 
 .empty {
@@ -411,7 +427,7 @@ section h2 {
 
 .store-footer {
   text-align: center;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
   padding: 16px;
 }
@@ -432,7 +448,8 @@ section h2 {
 }
 
 .wa-fab.raised {
-  bottom: 92px;
+  /* Por encima de la barra del carrito, que crece con la letra. */
+  bottom: calc(6rem + env(safe-area-inset-bottom));
 }
 
 .cart-bar {
@@ -441,21 +458,31 @@ section h2 {
   transform: translateX(-50%);
   bottom: calc(16px + env(safe-area-inset-bottom));
   width: min(528px, calc(100vw - 32px));
-  min-height: 60px;
+  min-height: 3.75rem;
   border-radius: 18px;
   background: var(--text);
   color: #fff;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 18px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 8px 18px;
   font-weight: 600;
   z-index: 10;
 }
 
+.cart-bar > span {
+  min-width: 0;
+}
+
+.cart-bar-total {
+  margin-left: auto;
+}
+
 .cart-bar-total small {
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   opacity: 0.8;
   text-align: right;
@@ -475,7 +502,7 @@ a.cart-bar {
 }
 
 .page-header h1 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 
@@ -492,7 +519,7 @@ a.cart-bar {
 }
 
 .small-title {
-  font-size: 16px !important;
+  font-size: 1rem !important;
 }
 
 .link-btn {
@@ -536,7 +563,7 @@ a.cart-bar {
 .stepper.small button {
   width: 38px;
   height: 40px;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .popular-card.compact .thumb {
@@ -545,7 +572,7 @@ a.cart-bar {
 
 .coupon label {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .coupon-row {
@@ -562,14 +589,14 @@ a.cart-bar {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 16px;
+  font-size: 1rem;
   text-transform: uppercase;
 }
 
 .form-ok {
   margin: 6px 0 0;
   color: var(--ok);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .coupon .form-error {
@@ -578,7 +605,7 @@ a.cart-bar {
 
 .free-progress p {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -632,13 +659,13 @@ a.cart-bar {
   margin-top: 4px;
   padding-top: 10px;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .totals .total-row small {
   display: block;
   text-align: right;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -659,7 +686,7 @@ main + .bottom-action {
   width: 100%;
   min-height: 56px;
   border-radius: 16px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -680,7 +707,7 @@ main + .bottom-action {
 }
 
 .card-section h2 {
-  font-size: 18px;
+  font-size: 1.125rem;
   margin: 0;
 }
 
@@ -695,7 +722,7 @@ main + .bottom-action {
 
 .choice-list legend {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
   margin-bottom: 8px;
 }
 
@@ -728,13 +755,13 @@ main + .bottom-action {
 }
 
 .choice-side {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .hint {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -743,7 +770,7 @@ main + .bottom-action {
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .field input,
@@ -753,7 +780,7 @@ main + .bottom-action {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 400;
 }
 
@@ -766,7 +793,7 @@ main + .bottom-action {
   display: flex;
   gap: 10px;
   align-items: center;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .check input {
@@ -814,7 +841,7 @@ main + .bottom-action {
   border: 1px solid var(--line);
   background: var(--surface-2);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .slot.selected {
@@ -839,7 +866,7 @@ main + .bottom-action {
 }
 
 .wa-step h2 {
-  font-size: 18px;
+  font-size: 1.125rem;
   color: #14532d;
   margin: 0;
 }
@@ -921,7 +948,7 @@ main + .bottom-action {
 .summary-lines small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .track-actions {
@@ -939,12 +966,12 @@ main + .bottom-action {
 .choice-main small {
   display: block;
   font-weight: 400;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
 .badge-fast {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
@@ -972,12 +999,12 @@ main + .bottom-action {
 }
 
 .pay-amount span {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--bg);
 }
 
 .pay-amount strong {
-  font: 800 32px var(--font-display);
+  font: 800 2rem var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1011,7 +1038,7 @@ main + .bottom-action {
 
 .pay-rows small {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -1059,7 +1086,7 @@ main + .bottom-action {
 }
 
 .pay-done h2 {
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 
 .pay-done p {
@@ -1081,7 +1108,7 @@ main + .bottom-action {
   border-style: dashed;
   color: var(--muted);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
   min-height: 44px;
 }
 
@@ -1126,12 +1153,12 @@ main + .bottom-action {
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1;
 }
 
 .sheet-title {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 800;
   padding-right: 48px;
 }
@@ -1159,7 +1186,7 @@ main + .bottom-action {
 }
 
 .group-rule {
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -1192,7 +1219,7 @@ main + .bottom-action {
 }
 
 .option-price {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -1201,7 +1228,7 @@ main + .bottom-action {
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .note-field textarea {
@@ -1209,13 +1236,14 @@ main + .bottom-action {
   border: 1px solid var(--line);
   background: var(--surface);
   padding: 10px 12px;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 400;
   resize: vertical;
 }
 
 .sheet-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   position: sticky;
   bottom: 0;
@@ -1224,6 +1252,7 @@ main + .bottom-action {
 }
 
 .stepper {
+  flex: none;
   display: flex;
   align-items: center;
   border: 1px solid var(--line);
@@ -1236,30 +1265,34 @@ main + .bottom-action {
   height: 52px;
   border: 0;
   background: transparent;
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 
 .stepper span {
-  min-width: 24px;
+  min-width: 1.5rem;
   text-align: center;
   font-weight: 700;
 }
 
 .add-btn {
-  flex: 1;
-  min-height: 56px;
+  /* Con letra grande baja a su propia línea en vez de aplastarse. */
+  flex: 1 1 11rem;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 3.5rem;
   border-radius: 16px;
   justify-content: space-between;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .add-total {
+  margin-left: auto;
   text-align: right;
 }
 
 .add-total small {
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   opacity: 0.85;
 }
@@ -1323,8 +1356,8 @@ main + .bottom-action {
 
 .brand-word {
   margin: 0;
-  font: 800 14px var(--font-display);
-  color: var(--accent);
+  font: 800 0.875rem var(--font-display);
+  color: var(--accent-ink);
   letter-spacing: 0.01em;
 }
 
@@ -1347,7 +1380,7 @@ main + .bottom-action {
 }
 
 .login-card h1 {
-  font-size: 24px;
+  font-size: 1.5rem;
   font-weight: 800;
 }
 
@@ -1356,7 +1389,7 @@ main + .bottom-action {
   flex-direction: column;
   gap: 6px;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .login-card input {
@@ -1364,14 +1397,14 @@ main + .bottom-action {
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 400;
 }
 
 .form-error {
   margin: 0;
   color: var(--danger);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .panel-shell {
@@ -1391,7 +1424,7 @@ main + .bottom-action {
 }
 
 .panel-header h1 {
-  font-size: 26px;
+  font-size: 1.625rem;
   font-weight: 800;
 }
 
@@ -1399,7 +1432,7 @@ main + .bottom-action {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -1431,7 +1464,7 @@ main + .bottom-action {
 }
 
 .menu-editor h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
 }
 
@@ -1440,7 +1473,7 @@ main + .bottom-action {
 }
 
 .editor-category h3 {
-  font-size: 16px;
+  font-size: 1rem;
   margin-bottom: 8px;
 }
 
@@ -1492,12 +1525,12 @@ main + .bottom-action {
 }
 
 .price-input input {
-  width: 72px;
+  width: 5.5em;
   min-height: 40px;
   border: 0;
   background: transparent;
   text-align: right;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -1506,8 +1539,8 @@ main + .bottom-action {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  min-width: 108px;
+  font-size: 0.8125rem;
+  min-width: 6.75rem;
 }
 
 .switch input {
@@ -1518,7 +1551,7 @@ main + .bottom-action {
 
 .save-status {
   grid-area: status;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .save-status:empty {
@@ -1569,7 +1602,7 @@ main + .bottom-action {
 .btn.small {
   min-height: 36px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .board {
@@ -1596,13 +1629,13 @@ main + .bottom-action {
 }
 
 .board-col h3 {
-  font-size: 15px;
+  font-size: 0.9375rem;
   display: flex;
   justify-content: space-between;
 }
 
 .count {
-  font: 600 12px var(--font-body);
+  font: 600 0.75rem var(--font-body);
   background: var(--surface);
   border-radius: 999px;
   padding: 2px 8px;
@@ -1616,7 +1649,7 @@ main + .bottom-action {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   animation: fade-in 200ms ease-out;
 }
 
@@ -1633,12 +1666,12 @@ main + .bottom-action {
 }
 
 .order-card header strong {
-  font: 800 18px var(--font-display);
+  font: 800 1.125rem var(--font-display);
 }
 
 .order-age {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -1648,7 +1681,7 @@ main + .bottom-action {
 }
 
 .pill {
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -1673,7 +1706,7 @@ main + .bottom-action {
 .order-items small {
   display: block;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .order-items .note {
@@ -1682,7 +1715,7 @@ main + .bottom-action {
 
 .order-meta {
   margin: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
@@ -1708,7 +1741,7 @@ main + .bottom-action {
 
 .closed-orders {
   margin-top: 16px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .closed-orders summary {
@@ -1717,7 +1750,7 @@ main + .bottom-action {
 }
 
 .live-dot {
-  font: 600 12px var(--font-body);
+  font: 600 0.75rem var(--font-body);
   color: var(--muted);
   vertical-align: middle;
   margin-left: 6px;
@@ -1772,12 +1805,12 @@ main + .bottom-action {
 
 .kpi span,
 .kpi small {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .kpi strong {
-  font: 800 26px var(--font-display);
+  font: 800 1.625rem var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1790,7 +1823,7 @@ main + .bottom-action {
 }
 
 .payments h3 {
-  font-size: 16px;
+  font-size: 1rem;
   margin: 16px 0 8px;
 }
 
@@ -1804,7 +1837,7 @@ main + .bottom-action {
 .data-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .data-table th,
@@ -1817,7 +1850,7 @@ main + .bottom-action {
 
 .data-table th {
   border-top: 0;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
   font-weight: 600;
 }
@@ -1842,25 +1875,25 @@ main + .bottom-action {
 }
 
 .cash-day h2 {
-  font: 800 22px var(--font-display);
+  font: 800 1.375rem var(--font-display);
   margin: 0;
   text-transform: capitalize;
 }
 
 .cash-day small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .cash-day .btn {
   min-width: 44px;
-  font-size: 22px;
+  font-size: 1.375rem;
   line-height: 1;
 }
 
 .kpi-hero strong {
   color: var(--text);
-  font-size: 32px;
+  font-size: 2rem;
 }
 
 .cash-grid {
@@ -1878,7 +1911,7 @@ main + .bottom-action {
 .data-table tfoot th {
   border-top: 2px solid var(--line);
   color: var(--text);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 
@@ -1886,7 +1919,7 @@ main + .bottom-action {
   margin: 10px 0 0;
   padding-left: 18px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.6;
 }
 
@@ -1894,7 +1927,7 @@ main + .bottom-action {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 160px;
+  height: 10rem;
   padding: 12px 12px 0;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -1927,7 +1960,7 @@ main + .bottom-action {
 
 .hour-value,
 .hour-label {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--muted);
   text-align: center;
   white-space: nowrap;
@@ -1959,7 +1992,7 @@ main + .bottom-action {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .top-list li + li {
@@ -2017,7 +2050,7 @@ main + .bottom-action {
 .admin-filters .chip {
   min-height: 44px;
   font: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
   cursor: pointer;
 }
 
@@ -2036,7 +2069,7 @@ main + .bottom-action {
 }
 
 .admin-form h2 {
-  font: 800 20px var(--font-display);
+  font: 800 1.25rem var(--font-display);
   margin: 0 0 12px;
 }
 
@@ -2111,14 +2144,14 @@ main + .bottom-action {
 .tenant-sub {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.8125rem;
   margin-left: 20px;
 }
 
 .admin-table td small.form-error {
   display: block;
   white-space: normal;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .admin-table a {
@@ -2140,7 +2173,7 @@ main + .bottom-action {
 }
 
 .secret-dialog h2 {
-  font: 800 20px var(--font-display);
+  font: 800 1.25rem var(--font-display);
   margin: 0 0 8px;
 }
 
@@ -2151,7 +2184,7 @@ main + .bottom-action {
 }
 
 .secret-box dt {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -2167,7 +2200,7 @@ main + .bottom-action {
   padding: 0 12px;
   border-radius: 12px;
   border: 1px solid #8a7560;
-  font: 600 20px ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font: 600 1.25rem ui-monospace, 'Cascadia Mono', Consolas, monospace;
   letter-spacing: 0.06em;
   color: var(--text);
   background: #fbf7f1;
@@ -2205,7 +2238,7 @@ main + .bottom-action {
 }
 
 .import-head h3 {
-  font: 800 18px var(--font-display);
+  font: 800 1.125rem var(--font-display);
   margin: 0;
 }
 
@@ -2291,4 +2324,17 @@ main + .bottom-action {
 
 .dev-index li {
   margin: 8px 0;
+}
+
+/* --- Formularios pequeños -------------------------------------------- */
+
+.ref-form {
+  display: grid;
+  gap: 12px;
+}
+
+.price-readonly {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

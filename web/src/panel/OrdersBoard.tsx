@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { bs, usd } from '../lib/format'
+import { canCancelOrders, isKitchen, type Role } from './roles'
 import { useLiveEvents } from './useLiveEvents'
 
 type PanelOrder = {
@@ -55,7 +56,7 @@ function nextActions(o: PanelOrder): [string, string][] {
   }
 }
 
-export default function OrdersBoard({ slug }: { slug: string }) {
+export default function OrdersBoard({ slug, role }: { slug: string; role: Role }) {
   const [orders, setOrders] = useState<PanelOrder[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(false)
@@ -145,7 +146,7 @@ export default function OrdersBoard({ slug }: { slug: string }) {
                 {col.title} <span className="count">{list.length}</span>
               </h3>
               {list.map((o) => (
-                <OrderCard key={o.id} order={o} now={now} onMove={(s) => move(o, s)} />
+                <OrderCard key={o.id} order={o} now={now} role={role} onMove={(s) => move(o, s)} />
               ))}
             </div>
           )
@@ -169,7 +170,19 @@ export default function OrdersBoard({ slug }: { slug: string }) {
   )
 }
 
-function OrderCard({ order: o, now, onMove }: { order: PanelOrder; now: number; onMove: (s: string) => void }) {
+function OrderCard({
+  order: o,
+  now,
+  role,
+  onMove,
+}: {
+  order: PanelOrder
+  now: number
+  role: Role
+  onMove: (s: string) => void
+}) {
+  // La cocina solo pasa a «En preparación» y «Listo»; la entrega y la cancelación son de caja.
+  const actions = nextActions(o).filter(([s]) => !isKitchen(role) || s === 'preparing' || s === 'ready')
   const ref = o.scheduled_for ?? o.created_at
   const minutes = Math.floor((now - new Date(ref).getTime()) / 60_000)
   const late = ['new', 'preparing'].includes(o.status) && minutes > LATE_MINUTES
@@ -214,7 +227,7 @@ function OrderCard({ order: o, now, onMove }: { order: PanelOrder; now: number; 
           <small>{o.payment_label}</small>
         </span>
         <span className="order-actions">
-          {['new', 'preparing'].includes(o.status) && (
+          {canCancelOrders(role) && ['new', 'preparing'].includes(o.status) && (
             <button
               className="btn btn-ghost small"
               onClick={() => window.confirm(`¿Cancelar el pedido #${o.number}?`) && onMove('cancelled')}
@@ -222,7 +235,7 @@ function OrderCard({ order: o, now, onMove }: { order: PanelOrder; now: number; 
               Cancelar
             </button>
           )}
-          {nextActions(o).map(([s, label]) => (
+          {actions.map(([s, label]) => (
             <button key={s} className="btn btn-primary small" onClick={() => onMove(s)}>
               {label}
             </button>

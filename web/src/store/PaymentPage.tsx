@@ -19,6 +19,7 @@ export default function PaymentPage() {
   const [paidClicked, setPaidClicked] = useState(false)
   const [showRef, setShowRef] = useState(false)
   const [reference, setReference] = useState('')
+  const [payerPhone, setPayerPhone] = useState('')
   const [refError, setRefError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -66,7 +67,12 @@ export default function PaymentPage() {
     setRefError(null)
     setBusy(true)
     try {
-      setOrder(await api<OrderView>(`${url}/reference`, { method: 'POST', body: JSON.stringify({ reference }) }))
+      setOrder(
+        await api<OrderView>(`${url}/reference`, {
+          method: 'POST',
+          body: JSON.stringify({ reference, payer_phone: payerPhone }),
+        }),
+      )
     } catch (err) {
       setRefError(err instanceof ApiError ? err.message : 'No pudimos validar la referencia.')
     } finally {
@@ -204,20 +210,40 @@ export default function PaymentPage() {
               ¿Pagaste desde otra cédula? Ingresa la referencia
             </button>
             {showRef && (
-              <form className="field" onSubmit={sendReference}>
-                Número de referencia del pago
-                <span className="coupon-row">
+              <form className="ref-form" onSubmit={sendReference}>
+                <p className="hint">Escribe los datos tal como aparecen en el comprobante de tu banco.</p>
+                <label className="field">
+                  Referencia completa del pago
                   <input
                     inputMode="numeric"
+                    autoComplete="off"
                     placeholder="Ej.: 83736278"
                     value={reference}
                     onChange={(e) => setReference(e.target.value)}
                   />
-                  <button className="btn btn-primary" disabled={busy || reference.trim().length < 4}>
-                    Validar
-                  </button>
-                </span>
-                {refError && <span className="form-error">{refError}</span>}
+                </label>
+                <label className="field">
+                  Teléfono desde el que pagaste
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    placeholder="Ej.: 0414-555-1234"
+                    value={payerPhone}
+                    onChange={(e) => setPayerPhone(e.target.value)}
+                  />
+                </label>
+                <button
+                  className="btn btn-primary"
+                  disabled={busy || reference.replace(/\D/g, '').length < 6 || payerPhone.replace(/\D/g, '').length < 10}
+                >
+                  Validar pago
+                </button>
+                {refError && (
+                  <p className="form-error" role="alert">
+                    {refError}
+                  </p>
+                )}
               </form>
             )}
           </>

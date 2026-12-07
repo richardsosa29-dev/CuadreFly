@@ -264,6 +264,11 @@ async def main() -> None:
         owner2 = await _user(session, "dueno@brasaypan.test", "Dueña Brasa y Pan")
         session.add(Membership(user_id=owner1.id, tenant_id=esquina.id, role="owner"))
         session.add(Membership(user_id=owner2.id, tenant_id=brasa.id, role="owner"))
+        # Personal de La Esquina para probar los permisos por puesto.
+        kitchen = await _user(session, "cocina@laesquina.test", "Cocina La Esquina")
+        cashier = await _user(session, "caja@laesquina.test", "Caja La Esquina")
+        session.add(Membership(user_id=kitchen.id, tenant_id=esquina.id, role="kitchen"))
+        session.add(Membership(user_id=cashier.id, tenant_id=esquina.id, role="cashier"))
 
         today = datetime.now(TZ).date()
         rate = (await session.execute(select(ExchangeRate).where(ExchangeRate.day == today))).scalar_one_or_none()
@@ -275,7 +280,10 @@ async def main() -> None:
         n1 = sum(len(p) for _, p in LA_ESQUINA["menu"])
         n2 = sum(len(p) for _, p in BRASA["menu"])
         print(f"Listo: {esquina.name} ({n1} platos) y {brasa.name} ({n2} platos). Tasa {DEMO_RATE}.")
-        print("Usuarios: admin@cuadrefly.test, dueno@laesquina.test, dueno@brasaypan.test")
+        print(
+            "Usuarios: admin@cuadrefly.test, dueno@laesquina.test, dueno@brasaypan.test, "
+            "cocina@laesquina.test, caja@laesquina.test"
+        )
         print("Contraseña: la de SEED_PASSWORD (.env)")
 
 

@@ -5,6 +5,7 @@ import type { Me } from '../lib/types'
 import CashPanel from './CashPanel'
 import ChangePassword from './ChangePassword'
 import PanelHeader from './PanelHeader'
+import { canSeePayments, isManager, type Role } from './roles'
 
 // Solo el superadmin descarga el código de la pantalla de tiendas.
 const AdminTenants = lazy(() => import('../admin/AdminTenants'))
@@ -135,6 +136,8 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const navigate = useNavigate()
   const store = me.stores.find((s) => s.slug === slug)
   const title = store?.name ?? (me.is_superadmin ? `${slug} (soporte)` : slug)
+  // El superadmin entra a cualquier tienda como soporte; el resto, con el puesto que tiene en ella.
+  const role: Role = me.is_superadmin ? 'superadmin' : ((store?.role as Role | undefined) ?? 'kitchen')
 
   return (
     <main className="panel-shell">
@@ -150,15 +153,21 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <NavLink end to={`/panel/${slug}`}>
           Pedidos
         </NavLink>
-        <NavLink to={`/panel/${slug}/caja`}>Caja</NavLink>
-        <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>
+        {isManager(role) && <NavLink to={`/panel/${slug}/caja`}>Caja</NavLink>}
+        {canSeePayments(role) && <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>}
         <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
       </nav>
       <Routes>
-        <Route index element={<OrdersBoard slug={slug} />} />
-        <Route path="caja" element={<CashPanel slug={slug} />} />
-        <Route path="pagos" element={<PaymentsPanel slug={slug} />} />
-        <Route path="menu" element={<MenuEditor slug={slug} />} />
+        <Route index element={<OrdersBoard slug={slug} role={role} />} />
+        <Route
+          path="caja"
+          element={isManager(role) ? <CashPanel slug={slug} /> : <Navigate to={`/panel/${slug}`} replace />}
+        />
+        <Route
+          path="pagos"
+          element={canSeePayments(role) ? <PaymentsPanel slug={slug} /> : <Navigate to={`/panel/${slug}`} replace />}
+        />
+        <Route path="menu" element={<MenuEditor slug={slug} role={role} />} />
       </Routes>
     </main>
   )
