@@ -1,8 +1,12 @@
+export type Problem = { code: string; message: string; product_id: string | null }
+
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  problems: Problem[]
+  constructor(status: number, message: string, problems: Problem[] = []) {
     super(message)
     this.status = status
+    this.problems = problems
   }
 }
 
@@ -39,13 +43,21 @@ export async function api<T>(path: string, init: RequestInit & { auth?: boolean 
   }
   if (!res.ok) {
     let detail = 'Algo salió mal. Intenta de nuevo.'
+    let problems: Problem[] = []
     try {
       const body = await res.json()
       if (typeof body.detail === 'string') detail = body.detail
+      else if (body.detail?.message) {
+        detail = body.detail.message
+        problems = body.detail.problems ?? []
+      } else if (Array.isArray(body.detail) && body.detail[0]?.msg) {
+        // Errores de validación: se muestra el primero, sin el prefijo técnico.
+        detail = String(body.detail[0].msg).replace(/^Value error, /, '')
+      }
     } catch {
       /* respuesta sin JSON */
     }
-    throw new ApiError(res.status, detail)
+    throw new ApiError(res.status, detail, problems)
   }
   return res.json() as Promise<T>
 }

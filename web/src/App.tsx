@@ -1,6 +1,6 @@
 import { Link, Route, Routes, useParams } from 'react-router-dom'
 import PanelApp from './panel/PanelApp'
-import StorePage from './store/StorePage'
+import StoreApp from './store/StoreApp'
 
 const RESERVED = new Set(['www', 'app', 'panel', 'admin', 'api'])
 
@@ -20,7 +20,7 @@ export default function App() {
     <Routes>
       <Route path="/panel/*" element={<PanelApp />} />
       {hostSlug ? (
-        <Route path="/*" element={<StorePage slug={hostSlug} />} />
+        <Route path="/*" element={<StoreApp slug={hostSlug} base="" />} />
       ) : (
         <>
           {/* Respaldo por ruta, para la URL temporal del túnel que no admite subdominios. */}
@@ -34,7 +34,7 @@ export default function App() {
 
 function StoreFromPath() {
   const { slug = '' } = useParams()
-  return <StorePage slug={slug} />
+  return <StoreApp key={slug} slug={slug} base={`/t/${slug}`} />
 }
 
 function DevIndex() {

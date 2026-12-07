@@ -1,47 +1,16 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { useCart } from '../lib/cart'
-import { bs, onColor, rate, TAG_LABELS, toBsCents, usd } from '../lib/format'
-import type { ProductCard, Storefront } from '../lib/types'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { bs, rate, TAG_LABELS, toBsCents, usd } from '../lib/format'
+import type { ProductCard } from '../lib/types'
 import ProductSheet from './ProductSheet'
-import { useStorefront } from './useStorefront'
+import { useStore } from './StoreContext'
 
-type Fulfillment = 'delivery' | 'pickup'
-
-export default function StorePage({ slug }: { slug: string }) {
-  const { data, error, reload } = useStorefront(slug)
-
-  useEffect(() => {
-    if (data) document.title = data.store.name
-  }, [data])
-
-  if (error && !data) {
-    return (
-      <main className="state-screen">
-        <h1>{error.status === 404 ? 'No encontramos esta tienda' : 'No pudimos cargar la tienda'}</h1>
-        <p>{error.message}</p>
-        {error.status !== 404 && (
-          <button className="btn" onClick={reload}>
-            Reintentar
-          </button>
-        )}
-      </main>
-    )
-  }
-  if (!data) return <StoreSkeleton />
-  return <Store data={data} />
-}
-
-function Store({ data }: { data: Storefront }) {
+export default function StorePage() {
+  const { data, cart, prefs, setPrefs, base } = useStore()
   const { store, categories } = data
-  const cart = useCart(store.slug)
   const [query, setQuery] = useState('')
   const [openProduct, setOpenProduct] = useState<string | null>(null)
-  const [mode, setMode] = useFulfillment(store.slug, store)
-
-  const brandStyle = {
-    '--brand': store.brand_color,
-    '--on-brand': onColor(store.brand_color),
-  } as CSSProperties
+  const mode = prefs.mode
 
   const popular = useMemo(
     () => categories.flatMap((c) => c.products).filter((p) => p.tags.includes('mas_pedido') && p.is_available),
@@ -63,7 +32,7 @@ function Store({ data }: { data: Storefront }) {
   const etas = store.zones.map((z) => z.eta_minutes)
 
   return (
-    <div className="store" style={brandStyle}>
+    <>
       <header className="store-hero">
         <div className="store-logo" aria-hidden="true">
           {store.logo_url ? <img src={store.logo_url} alt="" /> : store.name.charAt(0)}
@@ -81,6 +50,7 @@ function Store({ data }: { data: Storefront }) {
         {!store.is_open && (
           <div className="notice notice-closed" role="status">
             <strong>Estamos cerrados.</strong> {store.closed_message}
+            {store.scheduling_enabled && ' Puedes programar tu pedido.'}
           </div>
         )}
 
@@ -92,7 +62,7 @@ function Store({ data }: { data: Storefront }) {
                 role="tab"
                 aria-selected={mode === m}
                 className={mode === m ? 'active' : ''}
-                onClick={() => setMode(m)}
+                onClick={() => setPrefs((p) => ({ ...p, mode: m }))}
               >
                 {m === 'delivery' ? 'Delivery' : 'Pick-up'}
               </button>
@@ -145,9 +115,7 @@ function Store({ data }: { data: Storefront }) {
           </section>
         )}
 
-        {filtered.length === 0 && (
-          <p className="empty">No encontramos «{query}» en el menú.</p>
-        )}
+        {filtered.length === 0 && <p className="empty">No encontramos «{query}» en el menú.</p>}
 
         {filtered.map((c) => (
           <section key={c.id} id={`cat-${c.id}`} className="menu-section">
@@ -203,14 +171,14 @@ function Store({ data }: { data: Storefront }) {
       )}
 
       {cart.count > 0 && (
-        <div className="cart-bar" role="status">
+        <Link className="cart-bar" to={`${base}/carrito`}>
           <span>
-            {cart.count} {cart.count === 1 ? 'producto' : 'productos'}
+            Ver carrito · {cart.count} {cart.count === 1 ? 'producto' : 'productos'}
           </span>
           <span className="cart-bar-total">
             {usd(cart.totalUsdCents)} <small>{bs(toBsCents(cart.totalUsdCents, data.rate.value))}</small>
           </span>
-        </div>
+        </Link>
       )}
 
       {openProduct && (
@@ -225,11 +193,11 @@ function Store({ data }: { data: Storefront }) {
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 
-function ProductThumb({ product }: { product: ProductCard }) {
+export function ProductThumb({ product }: { product: Pick<ProductCard, 'name' | 'image_url'> }) {
   if (product.image_url) return <img className="thumb" src={product.image_url} alt="" loading="lazy" />
   return (
     <span className="thumb thumb-placeholder" aria-hidden="true">
@@ -238,51 +206,15 @@ function ProductThumb({ product }: { product: ProductCard }) {
   )
 }
 
-function useFulfillment(slug: string, store: Storefront['store']) {
-  const key = `cf.mode.${slug}`
-  const fallback: Fulfillment = store.delivery_enabled ? 'delivery' : 'pickup'
-  const [mode, setMode] = useState<Fulfillment>(() => {
-    try {
-      const saved = localStorage.getItem(key)
-      if (saved === 'delivery' || saved === 'pickup') return saved
-    } catch {
-      /* sin almacenamiento */
-    }
-    return fallback
-  })
-  const set = (m: Fulfillment) => {
-    setMode(m)
-    try {
-      localStorage.setItem(key, m)
-    } catch {
-      /* sin almacenamiento */
-    }
-  }
-  return [mode, set] as const
-}
-
 const normalize = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
 
-function StoreSkeleton() {
+export function WhatsAppIcon({ size = 26 }: { size?: number }) {
   return (
-    <div className="store skeleton" aria-busy="true" aria-label="Cargando la tienda">
-      <div className="store-hero" />
-      <div className="store-body">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="skeleton-row" />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function WhatsAppIcon() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.6-.3Z" />
     </svg>
   )

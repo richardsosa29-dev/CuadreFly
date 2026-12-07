@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, ApiError } from '../lib/api'
+import { bs, usd } from '../lib/format'
+
+type PanelOrder = {
+  id: string
+  number: number
+  status: string
+  channel: string
+  fulfillment: 'delivery' | 'pickup'
+  created_at: string
+  scheduled_for: string | null
+  when_label: string
+  customer_name: string
+  customer_phone: string
+  zone_name: string | null
+  address: string | null
+  notes: string | null
+  payment_label: string
+  total_usd_cents: number
+  total_bs_cents: number
+  items: { name: string; quantity: number; options: string[]; note: string | null }[]
+}
+
+// Por ahora se consulta cada pocos segundos; el aviso al instante llega con los WebSockets.
+const POLL_MS = 8_000
+const LATE_MINUTES = 30
+const SCHEDULED_AHEAD_MIN = 60
+
+type Column = { key: string; title: string; filter: (o: PanelOrder, now: number) => boolean }
+
+const isFarScheduled = (o: PanelOrder, now: number) =>
+  o.scheduled_for != null && new Date(o.scheduled_for).getTime() - now > SCHEDULED_AHEAD_MIN * 60_000
+
+const COLUMNS: Column[] = [
+  { key: 'new', title: 'Nuevos', filter: (o, now) => o.status === 'new' && !isFarScheduled(o, now) },
+  { key: 'preparing', title: 'En preparación', filter: (o) => o.status === 'preparing' },
+  { key: 'ready', title: 'Listos o en camino', filter: (o) => o.status === 'ready' || o.status === 'on_the_way' },
+  { key: 'scheduled', title: 'Programados', filter: (o, now) => o.status === 'new' && isFarScheduled(o, now) },
+]
+
+function nextActions(o: PanelOrder): [string, string][] {
+  switch (o.status) {
+    case 'new':
+      return [['preparing', 'Preparar']]
+    case 'preparing':
+      return [['ready', 'Marcar listo']]
+    case 'ready':
+      return o.fulfillment === 'delivery' ? [['on_the_way', 'Salió']] : [['delivered', 'Entregado']]
+    case 'on_the_way':
+      return [['delivered', 'Entregado']]
+    default:
+      return []
+  }
+}
+
+export default function OrdersBoard({ slug }: { slug: string }) {
+  const [orders, setOrders] = useState<PanelOrder[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [soundOn, setSoundOn] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+  const seen = useRef<Set<string> | null>(null)
+  const audio = useRef<AudioContext | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const list = await api<PanelOrder[]>(`/api/panel/${encodeURIComponent(slug)}/orders`, { auth: true })
+      const ids = new Set(list.map((o) => o.id))
+      if (seen.current && list.some((o) => !seen.current!.has(o.id) && o.status === 'new')) ring(audio.current)
+      seen.current = ids
+      setOrders(list)
+      setNow(Date.now())
+      setError(null)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No pudimos cargar los pedidos.')
+    }
+  }, [slug])
+
+  useEffect(() => {
+    load()
+    const timer = window.setInterval(load, POLL_MS)
+    return () => window.clearInterval(timer)
+  }, [load])
+
+  async function move(order: PanelOrder, status: string) {
+    try {
+      const updated = await api<PanelOrder>(`/api/panel/${encodeURIComponent(slug)}/orders/${order.id}`, {
+        method: 'PATCH',
+        auth: true,
+        body: JSON.stringify({ status }),
+      })
+      setOrders((prev) => prev?.map((o) => (o.id === updated.id ? updated : o)) ?? null)
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'No se pudo cambiar el estado.')
+      load()
+    }
+  }
+
+  function enableSound() {
+    // El navegador solo deja sonar después de un toque del usuario.
+    audio.current ??= new AudioContext()
+    audio.current.resume()
+    ring(audio.current)
+    setSoundOn(true)
+  }
+
+  if (!orders && !error) return <div className="skeleton-row tall" aria-busy="true" />
+
+  const closed = (orders ?? []).filter((o) => o.status === 'delivered' || o.status === 'cancelled')
+
+  return (
+    <section className="orders">
+      <div className="menu-editor-head">
+        <h2>Pedidos</h2>
+        <button className={`btn ${soundOn ? 'btn-ghost' : 'btn-primary'}`} onClick={enableSound} disabled={soundOn}>
+          {soundOn ? 'Sonido activo' : 'Activar sonido'}
+        </button>
+      </div>
+      {error && <p className="notice notice-closed">{error}</p>}
+
+      {orders && orders.length === 0 && (
+        <p className="empty">Todavía no hay pedidos hoy. Cuando llegue uno, aparece aquí.</p>
+      )}
+
+      <div className="board">
+        {COLUMNS.map((col) => {
+          const list = (orders ?? []).filter((o) => col.filter(o, now))
+          return (
+            <div key={col.key} className="board-col">
+              <h3>
+                {col.title} <span className="count">{list.length}</span>
+              </h3>
+              {list.map((o) => (
+                <OrderCard key={o.id} order={o} now={now} onMove={(s) => move(o, s)} />
+              ))}
+            </div>
+          )
+        })}
+      </div>
+
+      {closed.length > 0 && (
+        <details className="closed-orders">
+          <summary>Cerrados hoy ({closed.length})</summary>
+          <ul>
+            {closed.map((o) => (
+              <li key={o.id}>
+                #{o.number} · {o.customer_name} · {usd(o.total_usd_cents)} ·{' '}
+                {o.status === 'cancelled' ? 'Cancelado' : 'Entregado'}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function OrderCard({ order: o, now, onMove }: { order: PanelOrder; now: number; onMove: (s: string) => void }) {
+  const ref = o.scheduled_for ?? o.created_at
+  const minutes = Math.floor((now - new Date(ref).getTime()) / 60_000)
+  const late = ['new', 'preparing'].includes(o.status) && minutes > LATE_MINUTES
+
+  return (
+    <article className={`order-card ${late ? 'late' : ''}`}>
+      <header>
+        <strong>#{o.number}</strong>
+        <span className={`pill pill-${o.fulfillment}`}>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span>
+        {o.channel === 'whatsapp' && <span className="pill">WhatsApp</span>}
+        <span className="order-age">{late ? `Atrasado ${minutes} min` : o.scheduled_for ? o.when_label : `hace ${Math.max(0, minutes)} min`}</span>
+      </header>
+      <ul className="order-items">
+        {o.items.map((i, idx) => (
+          <li key={idx}>
+            <b>{i.quantity}×</b> {i.name}
+            {i.options.length > 0 && <small>{i.options.join(', ')}</small>}
+            {i.note && <small className="note">Nota: {i.note}</small>}
+          </li>
+        ))}
+      </ul>
+      <p className="order-meta">
+        {o.customer_name} · {o.customer_phone}
+        {o.fulfillment === 'delivery' && (
+          <>
+            <br />
+            {o.zone_name}: {o.address}
+          </>
+        )}
+        {o.notes && (
+          <>
+            <br />
+            <i>{o.notes}</i>
+          </>
+        )}
+      </p>
+      <footer>
+        <span>
+          <b>{usd(o.total_usd_cents)}</b> <small>{bs(o.total_bs_cents)}</small>
+          <br />
+          <small>{o.payment_label}</small>
+        </span>
+        <span className="order-actions">
+          {['new', 'preparing'].includes(o.status) && (
+            <button
+              className="btn btn-ghost small"
+              onClick={() => window.confirm(`¿Cancelar el pedido #${o.number}?`) && onMove('cancelled')}
+            >
+              Cancelar
+            </button>
+          )}
+          {nextActions(o).map(([s, label]) => (
+            <button key={s} className="btn btn-primary small" onClick={() => onMove(s)}>
+              {label}
+            </button>
+          ))}
+        </span>
+      </footer>
+    </article>
+  )
+}
+
+function ring(ctx: AudioContext | null) {
+  if (!ctx) return
+  const t = ctx.currentTime
+  ;[0, 0.18].forEach((offset, i) => {
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.frequency.value = i === 0 ? 880 : 1320
+    gain.gain.setValueAtTime(0.0001, t + offset)
+    gain.gain.exponentialRampToValueAtTime(0.3, t + offset + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + offset + 0.16)
+    osc.connect(gain).connect(ctx.destination)
+    osc.start(t + offset)
+    osc.stop(t + offset + 0.18)
+  })
+}

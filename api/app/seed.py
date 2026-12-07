@@ -17,6 +17,7 @@ from .hours import TZ
 from .models import (
     BusinessHours,
     Category,
+    Coupon,
     DeliveryZone,
     ExchangeRate,
     Membership,
@@ -51,6 +52,8 @@ LA_ESQUINA = {
     "min_order_usd_cents": 500,
     "free_delivery_from_usd_cents": 2500,
     "zones": [("Las Mercedes", 1.5, 25), ("Chacao", 2.0, 35), ("El Rosal", 2.0, 35), ("Altamira", 2.5, 40)],
+    # (código, tipo, valor, mínimo en $)
+    "coupons": [("BIENVENIDO", "percent", 10, 5.0), ("ESQUINA2", "fixed", 200, 12.0)],
     "hours": [(d, time(7, 0), time(23, 0)) for d in range(7)],
     "menu": [
         ("Arepas clásicas", [
@@ -118,6 +121,7 @@ BRASA = {
     "min_order_usd_cents": 800,
     "free_delivery_from_usd_cents": None,
     "zones": [("El Hatillo", 2.0, 30), ("La Lagunita", 2.5, 35), ("Los Naranjos", 1.5, 25)],
+    "coupons": [("DELIVERYGRATIS", "free_delivery", 0, 15.0)],
     "hours": [(d, time(12, 0), time(22, 30)) for d in range(1, 7)],  # cierra los lunes
     "menu": [
         ("Hamburguesas", [
@@ -184,6 +188,8 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
 
     for i, (name, fee, eta) in enumerate(data["zones"]):
         session.add(DeliveryZone(tenant_id=tid, name=name, fee_usd_cents=_cents(fee), eta_minutes=eta, position=i))
+    for code, kind, value, min_usd in data["coupons"]:
+        session.add(Coupon(tenant_id=tid, code=code, kind=kind, value=value, min_order_usd_cents=_cents(min_usd)))
     for weekday, opens, closes in data["hours"]:
         session.add(BusinessHours(tenant_id=tid, weekday=weekday, opens_at=opens, closes_at=closes))
 

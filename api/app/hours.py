@@ -49,3 +49,37 @@ def store_status(tenant: Tenant, hours: list[BusinessHours], now: datetime | Non
                     when = f"el {DAYS[opens.weekday()]}"
                 return StoreStatus(False, opens, f"Abrimos {when} a las {_fmt_time(opens)}")
     return StoreStatus(False, None, "Por ahora no estamos recibiendo pedidos")
+
+
+def format_when(dt: datetime, now: datetime | None = None) -> str:
+    """'Hoy, 1:00 p. m.', 'Mañana, 7:30 p. m.' o 'Sábado 12, 1:00 p. m.'."""
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    dt = dt.astimezone(TZ)
+    delta = (dt.date() - now.date()).days
+    if delta == 0:
+        day = "Hoy"
+    elif delta == 1:
+        day = "Mañana"
+    else:
+        day = f"{DAYS[dt.weekday()].capitalize()} {dt.day}"
+    return f"{day}, {_fmt_time(dt)}"
+
+
+def schedule_slots(tenant: Tenant, hours: list[BusinessHours], now: datetime | None = None) -> list[datetime]:
+    """Inicios de franja programables: dentro del horario y después del tiempo de preparación."""
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    earliest = now + timedelta(minutes=tenant.prep_minutes)
+    step = timedelta(minutes=tenant.slot_minutes)
+    slots: list[datetime] = []
+    for offset in range(tenant.schedule_days_ahead):
+        day = (now + timedelta(days=offset)).replace(hour=0, minute=0, second=0, microsecond=0)
+        for h in sorted((h for h in hours if h.weekday == day.weekday()), key=lambda x: x.opens_at):
+            start = day.replace(hour=h.opens_at.hour, minute=h.opens_at.minute)
+            end = day.replace(hour=h.closes_at.hour, minute=h.closes_at.minute)
+            # Se deja la primera franja para preparar: no se entrega justo al abrir.
+            t = start + step
+            while t <= end:
+                if t >= earliest:
+                    slots.append(t)
+                t += step
+    return slots

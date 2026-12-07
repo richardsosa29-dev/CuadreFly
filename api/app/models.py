@@ -90,6 +90,11 @@ class Tenant(Timestamps, Base):
     min_order_usd_cents: Mapped[int] = mapped_column(Integer, default=0)
     free_delivery_from_usd_cents: Mapped[int | None] = mapped_column(Integer)
 
+    # Pedidos programados: franjas de N minutos, con capacidad por franja.
+    slot_minutes: Mapped[int] = mapped_column(SmallInteger, default=30, server_default="30")
+    slot_capacity: Mapped[int] = mapped_column(SmallInteger, default=6, server_default="6")
+    schedule_days_ahead: Mapped[int] = mapped_column(SmallInteger, default=3, server_default="3")
+
     next_order_number: Mapped[int] = mapped_column(Integer, default=1)
 
 
@@ -207,6 +212,24 @@ class Option(TenantScoped, Base):
     price_delta_usd_cents: Mapped[int] = mapped_column(Integer, default=0)
     is_available: Mapped[bool] = mapped_column(Boolean, default=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# --- Promociones ----------------------------------------------------------------
+
+
+class Coupon(TenantScoped, Timestamps, Base):
+    __tablename__ = "coupons"
+    __table_args__ = (UniqueConstraint("tenant_id", "code"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    code: Mapped[str] = mapped_column(String(40))  # siempre en mayúsculas
+    # percent (value = %) | fixed (value = céntimos de $) | free_delivery
+    kind: Mapped[str] = mapped_column(String(20))
+    value: Mapped[int] = mapped_column(Integer, default=0)
+    min_order_usd_cents: Mapped[int] = mapped_column(Integer, default=0)
+    max_uses: Mapped[int | None] = mapped_column(Integer)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 # --- Entrega --------------------------------------------------------------------

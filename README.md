@@ -40,6 +40,9 @@ Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 
 ## Estado
 
-Semana 1: esquema completo, datos de demo, tienda (inicio, menú, detalle del plato y carrito local), ingreso al panel y edición de precio y disponibilidad.
+- Semana 1: esquema completo, datos de demo, tienda (inicio, menú, detalle del plato), ingreso al panel y edición de precio y disponibilidad.
+- Hito 1: carrito con cupón y delivery gratis desde un monto, entrega por zona o pick-up, pedido programado por franja, envío por WhatsApp con el mensaje armado, seguimiento del pedido y tablero de pedidos en el panel (se actualiza cada 8 s, con sonido).
 
-Siguiente: página del carrito, entrega (zonas y franjas), envío por WhatsApp y registro del pedido (hito 1).
+Cupones de prueba: `BIENVENIDO` (10 % desde $5) y `ESQUINA2` ($2 desde $12) en La Esquina; `DELIVERYGRATIS` (desde $15) en Brasa y Pan.
+
+Siguiente: panel en tiempo real por WebSocket y Pago Móvil conciliado con el simulador de R4.

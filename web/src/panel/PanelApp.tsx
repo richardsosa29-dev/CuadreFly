@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, session } from '../lib/api'
 import type { Me } from '../lib/types'
 import MenuEditor from './MenuEditor'
+import OrdersBoard from './OrdersBoard'
 
 export default function PanelApp() {
   const [me, setMe] = useState<Me | null>(null)
@@ -129,7 +130,16 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
           navigate('/panel')
         }}
       />
-      <MenuEditor slug={slug} />
+      <nav className="panel-tabs" aria-label="Secciones del panel">
+        <NavLink end to={`/panel/${slug}`}>
+          Pedidos
+        </NavLink>
+        <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
+      </nav>
+      <Routes>
+        <Route index element={<OrdersBoard slug={slug} />} />
+        <Route path="menu" element={<MenuEditor slug={slug} />} />
+      </Routes>
     </main>
   )
 }
