@@ -108,6 +108,8 @@ class User(Timestamps, Base):
     is_superadmin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     totp_secret: Mapped[str | None] = mapped_column(String(64))
+    # Cuenta creada con contraseña temporal: debe cambiarla al entrar.
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", lazy="selectin")
 

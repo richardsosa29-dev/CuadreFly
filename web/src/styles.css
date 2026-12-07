@@ -1972,6 +1972,315 @@ main + .bottom-action {
   white-space: nowrap;
 }
 
+/* --- Utilidades ------------------------------------------------------------ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.text-danger {
+  color: var(--danger);
+}
+
+/* --- Superadmin: tiendas --------------------------------------------------- */
+
+.panel-user a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-filters .chip {
+  min-height: 44px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.admin-filters .chip[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: #fff;
+}
+
+.admin-form {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.admin-form h2 {
+  font: 800 20px var(--font-display);
+  margin: 0 0 12px;
+}
+
+.admin-grid {
+  display: grid;
+  gap: 12px 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 720px) {
+  .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.admin-grid .field select,
+.admin-table select {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid #8a7560;
+  background: var(--surface);
+  font: inherit;
+  color: var(--text);
+}
+
+.admin-grid input[type='color'] {
+  min-height: 48px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #8a7560;
+  background: var(--surface);
+  width: 100%;
+}
+
+.admin-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.admin-full {
+  grid-column: 1 / -1;
+}
+
+.admin-grid .check {
+  min-height: 44px;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-table td {
+  vertical-align: middle;
+}
+
+.tenant-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: 0;
+  border: 1px solid rgb(0 0 0 / 0.2);
+}
+
+.tenant-sub {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin-left: 20px;
+}
+
+.admin-table td small.form-error {
+  display: block;
+  white-space: normal;
+  font-size: 13px;
+}
+
+.admin-table a {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.secret-dialog {
+  width: min(480px, calc(100vw - 32px));
+  border: 0;
+  border-radius: var(--radius);
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.secret-dialog::backdrop {
+  background: rgb(43 27 21 / 0.55);
+}
+
+.secret-dialog h2 {
+  font: 800 20px var(--font-display);
+  margin: 0 0 8px;
+}
+
+.secret-box {
+  margin: 16px 0;
+  display: grid;
+  gap: 4px;
+}
+
+.secret-box dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.secret-box dd {
+  margin: 0 0 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.secret-box input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid #8a7560;
+  font: 600 20px ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  background: #fbf7f1;
+}
+
+.secret-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* --- Importar menú --------------------------------------------------------- */
+
+.menu-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.import-box {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.import-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.import-head h3 {
+  font: 800 18px var(--font-display);
+  margin: 0;
+}
+
+.import-steps {
+  margin: 12px 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.import-steps .link-btn {
+  min-height: 44px;
+}
+
+.file-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+
+.file-pick .btn {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #8a7560;
+}
+
+.file-pick:focus-within .btn {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.file-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.import-summary {
+  margin: 12px 0 8px;
+}
+
+.import-preview .notice {
+  margin-bottom: 8px;
+}
+
+.import-action {
+  white-space: normal !important;
+  min-width: 220px;
+}
+
+.row-error td {
+  background: #fdf0ea;
+}
+
+.pill-create {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.pill-update {
+  background: #fdecc8;
+  color: #6b4400;
+}
+
+.pill-unchanged {
+  background: #efe6da;
+  color: var(--muted);
+}
+
+.pill-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 /* --- Índice local ---------------------------------------------------------- */
 
 .dev-index {

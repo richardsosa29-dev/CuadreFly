@@ -47,9 +47,10 @@ class TenantContext:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
         return obj
 
-    def add(self, obj: Any) -> None:
-        obj.tenant_id = self.tenant.id
+    def add(self, obj: T) -> T:
+        obj.tenant_id = self.tenant.id  # type: ignore[attr-defined]
         self.session.add(obj)
+        return obj
 
 
 async def _tenant_by_slug(session: AsyncSession, slug: str) -> Tenant | None:

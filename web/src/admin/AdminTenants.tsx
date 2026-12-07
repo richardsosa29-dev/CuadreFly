@@ -1,0 +1,174 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, ApiError } from '../lib/api'
+import type { Me, TenantRow, TenantStatus } from '../lib/types'
+import PanelHeader from '../panel/PanelHeader'
+import CreateTenantForm from './CreateTenantForm'
+
+const STATUS_LABELS: Record<TenantStatus, string> = {
+  trial: 'Prueba',
+  active: 'Activa',
+  payment_due: 'Pago pendiente',
+  suspended: 'Suspendida',
+  onboarding: 'En alta',
+}
+const EDITABLE: TenantStatus[] = ['trial', 'active', 'suspended']
+const PLAN_LABELS: Record<TenantRow['plan'], string> = { esencial: 'Esencial', pro: 'Pro', completo: 'Completo' }
+
+/** Superadmin: todas las tiendas, su estado y el alta de tiendas nuevas. */
+export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () => void }) {
+  const navigate = useNavigate()
+  const [rows, setRows] = useState<TenantRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [filter, setFilter] = useState<'all' | TenantStatus>('all')
+  const [rowError, setRowError] = useState<{ slug: string; message: string } | null>(null)
+
+  useEffect(() => {
+    api<TenantRow[]>('/api/admin/tenants', { auth: true })
+      .then(setRows)
+      .catch((e) => setError(e instanceof ApiError ? e.message : 'No pudimos cargar las tiendas.'))
+  }, [])
+
+  const counts = useMemo(() => {
+    const c: Partial<Record<TenantStatus, number>> = {}
+    for (const r of rows ?? []) c[r.status] = (c[r.status] ?? 0) + 1
+    return c
+  }, [rows])
+
+  async function changeStatus(row: TenantRow, status: TenantStatus) {
+    if (status === row.status) return
+    if (
+      status === 'suspended' &&
+      !window.confirm(`¿Suspender «${row.name}»? Su tienda en línea dejará de verse y no recibirá pedidos.`)
+    ) {
+      return
+    }
+    setRowError(null)
+    try {
+      const updated = await api<TenantRow>(`/api/admin/tenants/${encodeURIComponent(row.slug)}`, {
+        method: 'PATCH',
+        auth: true,
+        body: JSON.stringify({ status }),
+      })
+      setRows((prev) => prev?.map((r) => (r.slug === updated.slug ? updated : r)) ?? null)
+    } catch (e) {
+      setRowError({ slug: row.slug, message: e instanceof ApiError ? e.message : 'No se guardó el cambio.' })
+    }
+  }
+
+  const visible = (rows ?? []).filter((r) => filter === 'all' || r.status === filter)
+
+  return (
+    <main className="panel-shell">
+      <PanelHeader
+        title="Tiendas"
+        me={me}
+        onLogout={() => {
+          onLogout()
+          navigate('/panel')
+        }}
+      />
+
+      {error && <p className="notice notice-closed">{error}</p>}
+      {!rows && !error && <div className="skeleton-row tall" aria-busy="true" />}
+
+      {rows && (
+        <>
+          <div className="admin-toolbar">
+            <div className="admin-filters" role="group" aria-label="Filtrar por estado">
+              <button type="button" className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+                Todas · {rows.length}
+              </button>
+              {(Object.keys(STATUS_LABELS) as TenantStatus[])
+                .filter((s) => counts[s])
+                .map((s) => (
+                  <button key={s} type="button" className="chip" aria-pressed={filter === s} onClick={() => setFilter(s)}>
+                    {STATUS_LABELS[s]} · {counts[s]}
+                  </button>
+                ))}
+            </div>
+            {!creating && (
+              <button className="btn btn-primary" onClick={() => setCreating(true)}>
+                Nueva tienda
+              </button>
+            )}
+          </div>
+
+          {creating && (
+            <CreateTenantForm
+              onCreated={(t) => setRows((prev) => [...(prev ?? []), t].sort((a, b) => a.name.localeCompare(b.name, 'es')))}
+              onCancel={() => setCreating(false)}
+            />
+          )}
+
+          <div className="table-wrap" role="region" aria-label="Tiendas" tabIndex={0}>
+            <table className="data-table admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tienda</th>
+                  <th scope="col">Dueño</th>
+                  <th scope="col">Plan</th>
+                  <th scope="col" className="num">
+                    Platos
+                  </th>
+                  <th scope="col" className="num">
+                    Pedidos
+                  </th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((r) => (
+                  <tr key={r.slug}>
+                    <td>
+                      <span className="tenant-swatch" style={{ background: r.brand_color }} aria-hidden="true" />
+                      <strong>{r.name}</strong>
+                      <small className="tenant-sub">
+                        {r.slug}
+                        {r.city ? ` · ${r.city}` : ''}
+                      </small>
+                    </td>
+                    <td>{r.owners.join(', ') || '—'}</td>
+                    <td>{PLAN_LABELS[r.plan]}</td>
+                    <td className="num">{r.products}</td>
+                    <td className="num">{r.orders}</td>
+                    <td>
+                      {EDITABLE.includes(r.status) ? (
+                        <select
+                          aria-label={`Estado de ${r.name}`}
+                          value={r.status}
+                          onChange={(e) => changeStatus(r, e.target.value as TenantStatus)}
+                        >
+                          {EDITABLE.map((s) => (
+                            <option key={s} value={s}>
+                              {STATUS_LABELS[s]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="pill">{STATUS_LABELS[r.status]}</span>
+                      )}
+                      {rowError?.slug === r.slug && (
+                        <small className="form-error" role="alert">
+                          {rowError.message}
+                        </small>
+                      )}
+                    </td>
+                    <td>
+                      <Link to={`/panel/${r.slug}`}>Entrar como soporte</Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {visible.length === 0 && <p className="empty">No hay tiendas con ese estado.</p>}
+        </>
+      )}
+    </main>
+  )
+}

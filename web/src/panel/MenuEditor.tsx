@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { usd } from '../lib/format'
+import MenuImport from './MenuImport'
 
 type PanelProduct = {
   id: string
@@ -16,12 +17,20 @@ type PanelCategory = { id: string; name: string; products: PanelProduct[] }
 export default function MenuEditor({ slug }: { slug: string }) {
   const [menu, setMenu] = useState<PanelCategory[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<PanelCategory[]>(`/api/panel/${encodeURIComponent(slug)}/menu`, { auth: true })
-      .then(setMenu)
+      .then((m) => {
+        setMenu(m)
+        setError(null)
+      })
       .catch((e) => setError(e instanceof ApiError ? e.message : 'No pudimos cargar el menú.'))
   }, [slug])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   function replace(updated: PanelProduct) {
     setMenu((prev) =>
@@ -36,10 +45,21 @@ export default function MenuEditor({ slug }: { slug: string }) {
     <section className="menu-editor">
       <div className="menu-editor-head">
         <h2>Menú y productos</h2>
-        <a className="btn btn-ghost" href={`/t/${slug}`} target="_blank" rel="noreferrer">
-          Ver tienda
-        </a>
+        <div className="menu-editor-actions">
+          {!importing && (
+            <button type="button" className="btn btn-ghost" onClick={() => setImporting(true)}>
+              Importar desde Excel
+            </button>
+          )}
+          <a className="btn btn-ghost" href={`/t/${slug}`} target="_blank" rel="noreferrer">
+            Ver tienda
+          </a>
+        </div>
       </div>
+      {importing && <MenuImport slug={slug} onApplied={load} onClose={() => setImporting(false)} />}
+      {menu.length === 0 && !importing && (
+        <p className="empty">Todavía no hay platos. Usa «Importar desde Excel» para cargar el menú completo.</p>
+      )}
       {menu.map((c) => (
         <div key={c.id} className="editor-category">
           <h3>{c.name}</h3>

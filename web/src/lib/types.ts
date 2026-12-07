@@ -72,4 +72,71 @@ export type OptionGroup = {
 export type ProductDetail = ProductCard & { option_groups: OptionGroup[] }
 
 export type StoreAccess = { slug: string; name: string; brand_color: string; role: string }
-export type Me = { email: string; full_name: string; is_superadmin: boolean; stores: StoreAccess[] }
+export type Me = {
+  email: string
+  full_name: string
+  is_superadmin: boolean
+  must_change_password: boolean
+  stores: StoreAccess[]
+}
+
+// --- Superadmin -----------------------------------------------------------------
+
+export type TenantStatus = 'trial' | 'active' | 'payment_due' | 'suspended' | 'onboarding'
+
+export type TenantRow = {
+  slug: string
+  name: string
+  brand_color: string
+  city: string | null
+  plan: 'esencial' | 'pro' | 'completo'
+  status: TenantStatus
+  payment_mode: 'whatsapp' | 'r4'
+  products: number
+  orders: number
+  owners: string[]
+}
+
+export type TenantCreate = {
+  name: string
+  slug: string
+  brand_color: string
+  cuisine: string
+  city: string
+  whatsapp: string
+  plan: TenantRow['plan']
+  owner_name: string
+  owner_email: string
+  link_existing_user: boolean
+}
+
+export type TenantCreated = {
+  tenant: TenantRow
+  owner_email: string
+  existing_user: boolean
+  temp_password: string | null
+}
+
+// --- Importar menú --------------------------------------------------------------
+
+export type ImportRow = {
+  line: number
+  category: string
+  name: string
+  price_usd_cents: number | null
+  action: 'create' | 'update' | 'unchanged' | 'error'
+  changes: string[]
+  error: string | null
+}
+
+export type ImportResult = {
+  applied: boolean
+  plan_hash: string
+  rows: ImportRow[]
+  created: number
+  updated: number
+  unchanged: number
+  errors: number
+  new_categories: string[]
+  warnings: string[]
+}

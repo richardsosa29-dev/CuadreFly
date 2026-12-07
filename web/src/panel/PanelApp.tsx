@@ -1,8 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, session } from '../lib/api'
 import type { Me } from '../lib/types'
 import CashPanel from './CashPanel'
+import ChangePassword from './ChangePassword'
+import PanelHeader from './PanelHeader'
+
+// Solo el superadmin descarga el código de la pantalla de tiendas.
+const AdminTenants = lazy(() => import('../admin/AdminTenants'))
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PaymentsPanel from './PaymentsPanel'
@@ -27,9 +32,23 @@ export default function PanelApp() {
     setMe(null)
   }
 
+  if (me.must_change_password) return <ChangePassword me={me} onDone={setMe} onLogout={logout} />
+
   return (
     <Routes>
       <Route index element={<StoreChooser me={me} onLogout={logout} />} />
+      <Route
+        path="admin"
+        element={
+          me.is_superadmin ? (
+            <Suspense fallback={<main className="panel-shell" aria-busy="true" />}>
+              <AdminTenants me={me} onLogout={logout} />
+            </Suspense>
+          ) : (
+            <Navigate to="/panel" replace />
+          )
+        }
+      />
       <Route path=":slug/*" element={<PanelStore me={me} onLogout={logout} />} />
     </Routes>
   )
@@ -92,17 +111,12 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
 }
 
 function StoreChooser({ me, onLogout }: { me: Me; onLogout: () => void }) {
-  if (me.stores.length === 1) return <Navigate to={me.stores[0].slug} replace />
+  if (me.is_superadmin && me.stores.length === 0) return <Navigate to="admin" replace />
+  if (!me.is_superadmin && me.stores.length === 1) return <Navigate to={me.stores[0].slug} replace />
   return (
     <main className="panel-shell">
       <PanelHeader title="Elige una tienda" me={me} onLogout={onLogout} />
-      {me.stores.length === 0 && (
-        <p className="empty">
-          {me.is_superadmin
-            ? 'Como superadmin puedes entrar a cualquier tienda: /panel/laesquina o /panel/brasaypan.'
-            : 'Tu usuario todavía no tiene una tienda asignada.'}
-        </p>
-      )}
+      {me.stores.length === 0 && <p className="empty">Tu usuario todavía no tiene una tienda asignada.</p>}
       <ul className="store-choices">
         {me.stores.map((s) => (
           <li key={s.slug}>
@@ -147,22 +161,5 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <Route path="menu" element={<MenuEditor slug={slug} />} />
       </Routes>
     </main>
-  )
-}
-
-function PanelHeader({ title, me, onLogout }: { title: string; me: Me; onLogout: () => void }) {
-  return (
-    <header className="panel-header">
-      <div>
-        <p className="brand-word">CuadreFly</p>
-        <h1>{title}</h1>
-      </div>
-      <div className="panel-user">
-        <span>{me.full_name}</span>
-        <button className="btn btn-ghost" onClick={onLogout}>
-          Salir
-        </button>
-      </div>
-    </header>
   )
 }

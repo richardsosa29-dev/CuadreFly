@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
 from ..models import User
-from ..security import CurrentUser, create_access_token, verify_password
+from ..security import CurrentUser, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["ingreso"])
 
@@ -30,7 +30,13 @@ class MeOut(BaseModel):
     email: str
     full_name: str
     is_superadmin: bool
+    must_change_password: bool
     stores: list[StoreAccess]
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(min_length=10, max_length=200)
 
 
 class LoginOut(BaseModel):
@@ -44,6 +50,7 @@ def _me(user: User) -> MeOut:
         email=user.email,
         full_name=user.full_name,
         is_superadmin=user.is_superadmin,
+        must_change_password=user.must_change_password,
         stores=[
             StoreAccess(slug=m.tenant.slug, name=m.tenant.name, brand_color=m.tenant.brand_color, role=m.role)
             for m in sorted(user.memberships, key=lambda m: m.tenant.name)
@@ -63,4 +70,18 @@ async def login(data: LoginIn, session: Annotated[AsyncSession, Depends(get_sess
 
 @router.get("/me", response_model=MeOut)
 async def me(user: CurrentUser) -> MeOut:
+    return _me(user)
+
+
+@router.post("/password", response_model=MeOut)
+async def change_password(
+    data: PasswordChange, user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]
+) -> MeOut:
+    if not verify_password(data.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La contraseña actual no es correcta.")
+    if data.new_password == data.current_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "La nueva contraseña debe ser distinta de la actual.")
+    user.password_hash = hash_password(data.new_password)
+    user.must_change_password = False
+    await session.commit()
     return _me(user)
