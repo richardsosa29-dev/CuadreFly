@@ -387,7 +387,7 @@
 
 .hours-day {
   display: grid;
-  grid-template-columns: 9rem 1fr;
+  grid-template-columns: 9rem minmax(0, 1fr);
   gap: 8px 12px;
   align-items: center;
   padding: 8px 0;
@@ -409,6 +409,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .hours-range input[type='time'] {
@@ -422,7 +424,15 @@
 
 @media (max-width: 480px) {
   .hours-day {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hours-ranges,
+  .hours-range {
+    width: 100%;
+  }
+  .hours-range input[type='time'] {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

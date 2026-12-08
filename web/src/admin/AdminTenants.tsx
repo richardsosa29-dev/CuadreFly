@@ -124,7 +124,7 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
               <tbody>
                 {visible.map((r) => (
                   <tr key={r.slug}>
-                    <td>
+                    <td className="tenant-cell">
                       <span className="tenant-swatch" style={{ background: r.brand_color }} aria-hidden="true" />
                       <strong>{r.name}</strong>
                       <small className="tenant-sub">
@@ -132,11 +132,11 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
                         {r.city ? ` · ${r.city}` : ''}
                       </small>
                     </td>
-                    <td>{r.owners.join(', ') || '—'}</td>
-                    <td>{PLAN_LABELS[r.plan]}</td>
-                    <td className="num">{r.products}</td>
-                    <td className="num">{r.orders}</td>
-                    <td>
+                    <td data-label="Dueño">{r.owners.join(', ') || '—'}</td>
+                    <td data-label="Plan">{PLAN_LABELS[r.plan]}</td>
+                    <td data-label="Platos" className="num">{r.products}</td>
+                    <td data-label="Pedidos" className="num">{r.orders}</td>
+                    <td data-label="Estado">
                       {EDITABLE.includes(r.status) ? (
                         <select
                           aria-label={`Estado de ${r.name}`}
@@ -158,7 +158,7 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
                         </small>
                       )}
                     </td>
-                    <td>
+                    <td className="tenant-action">
                       <Link to={`/panel/${r.slug}`}>Entrar como soporte</Link>
                     </td>
                   </tr>

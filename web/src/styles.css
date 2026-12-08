@@ -1891,6 +1891,8 @@ main + .bottom-action {
 }
 
 .table-wrap {
+  /* relative: el texto oculto para lectores de pantalla (position: absolute) queda dentro y no ensancha la página. */
+  position: relative;
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -2624,5 +2626,101 @@ main + .bottom-action {
 @keyframes fade-in-only {
   from {
     opacity: 0;
+  }
+}
+
+/* --- Ancho de la página en el teléfono --------------------------------------- */
+/* Lo decorativo (círculos de la portada, brillos) no debe ensanchar la página: en iOS eso
+   hace que todo se vea encogido a la izquierda. `clip` no crea un contenedor con scroll,
+   así que las barras fijas (sticky) siguen funcionando. */
+html,
+body {
+  overflow-x: clip;
+}
+
+.store-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.panel-header {
+  flex-wrap: wrap;
+}
+
+.panel-user {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .panel-header {
+    align-items: center;
+  }
+  .panel-user > span {
+    display: none; /* el nombre ya está en el correo de ingreso; deja sitio a los botones */
+  }
+}
+
+/* Tiendas (superadmin) en el teléfono: cada tienda es una tarjeta en lugar de una fila ancha. */
+@media (max-width: 640px) {
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+  .admin-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .admin-table tr {
+    padding: 12px 14px;
+  }
+  .admin-table tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .admin-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    text-align: left;
+  }
+  .admin-table td.tenant-cell {
+    display: block;
+    text-align: left;
+    padding-bottom: 8px;
+  }
+  .admin-table td.tenant-action {
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+  .admin-table td small.form-error {
+    text-align: right;
+  }
+}
+
+.hours-range input[type='time'] {
+  padding-inline: 6px;
+}
+
+@media (max-width: 640px) {
+  .admin-table td.tenant-cell::before,
+  .admin-table td.tenant-action::before {
+    content: none;
   }
 }
