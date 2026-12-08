@@ -80,6 +80,11 @@ export const IconPlus = (p: P) => (
     <path d="M12 5v14M5 12h14" />
   </Icon>
 )
+export const IconMinus = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12h14" />
+  </Icon>
+)
 export const IconCheck = (p: P) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

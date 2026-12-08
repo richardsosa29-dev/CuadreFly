@@ -10,8 +10,8 @@ from sqlalchemy import func, or_, select
 
 from .. import events
 from ..hours import TZ, format_when
-from ..models import Category, DeliveryZone, ExchangeRate, Order, Payment, Product
-from ..orders import PAYMENT_LABELS, format_phone
+from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product
+from ..orders import PAYMENT_LABELS, OrderCreate, create_order, format_phone, quote
 from ..rates import rate_str
 from ..tenancy import CASHIERS, MANAGERS, PanelTenant
 
@@ -120,6 +120,35 @@ async def orders(ctx: PanelTenant) -> list[PanelOrder]:
     rows = (await ctx.session.execute(stmt)).scalars().all()
     zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
     return [_order(o, zones) for o in rows]
+
+
+class ManualOrderIn(OrderCreate):
+    """Pedido tomado por teléfono o en el mostrador. `send_via` no aplica: el pago se cobra en caja."""
+
+
+@router.post("/orders", response_model=PanelOrder, status_code=status.HTTP_201_CREATED)
+async def create_manual_order(ctx: PanelTenant, data: ManualOrderIn) -> PanelOrder:
+    """La caja carga un pedido que no vino por la tienda. Entra directo a «Nuevos». El horario y el
+    pedido mínimo son reglas de la tienda en línea y no aplican aquí; el menú, las zonas y los cupones sí."""
+    ctx.require_role(CASHIERS, "Los pedidos manuales los cargan el dueño, el gerente o la caja.")
+    q = await quote(ctx, data)
+    q.problems = [p for p in q.problems if p.code not in ("closed", "below_minimum")]
+    if q.problems:
+        raise HTTPException(status.HTTP_409_CONFLICT, q.problems[0].message)
+    order = await create_order(ctx, data, q, channel="manual")
+    ctx.session.add(
+        AuditEvent(
+            tenant_id=ctx.tenant_id,
+            actor_user_id=ctx.user_id,
+            action="order.manual_created",
+            data={"order_id": str(order.id), "number": order.number, "total_usd_cents": order.total_usd_cents},
+        )
+    )
+    await ctx.session.commit()
+    await ctx.session.refresh(order)
+    await events.publish(ctx.tenant_id, "order.new", order_id=str(order.id), number=order.number)
+    zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
+    return _order(order, zones)
 
 
 @router.patch("/orders/{order_id}", response_model=PanelOrder)

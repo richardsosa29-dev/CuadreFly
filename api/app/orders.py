@@ -345,7 +345,7 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
         customer_id=customer.id,
         channel=channel,
         fulfillment=data.fulfillment,
-        status="new" if channel == "whatsapp" else "pending_payment",
+        status="new" if channel in ("whatsapp", "manual") else "pending_payment",
         scheduled_for=q.scheduled_for,
         customer_name=data.customer.name,
         customer_phone=data.customer.phone,

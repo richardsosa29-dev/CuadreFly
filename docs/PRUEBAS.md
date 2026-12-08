@@ -110,6 +110,13 @@ En un teléfono real, instalar y abrir sin señal necesita HTTPS: funcionará cu
 4. En **Pedidos**, cada columna tiene su color (nuevos fucsia, en preparación naranja, listos verde, programados violeta) y dice qué falta cuando está vacía. Pasa un pedido a «Preparar»: la tarjeta cambia de columna y de color. Tras 30 minutos sin avanzar, la tarjeta se marca en rojo con «Atrasado».
 5. En **Caja**, las flechas cambian de día; el gráfico de ventas por hora muestra una barra por hora. **Pagos** muestra lo cobrado hoy por Pago Móvil y los pagos sin pedido.
 
+### Pedido manual (teléfono o mostrador)
+1. Entra como **caja@laesquina.test** y abre **Pedidos**. Pulsa **Nuevo pedido**.
+2. Toca «Chicha» dos veces: el ticket muestra 2. Toca «Reina pepiada»: elige la masa y un extra, y pulsa **Agregar**.
+3. Cambia a **Delivery**, elige la zona y escribe la dirección: el total suma el delivery.
+4. Escribe nombre y teléfono, elige la forma de pago y pulsa **Crear pedido**. Aparece en «Nuevos» con la etiqueta **Caja**, y en la cocina suena el aviso.
+5. Funciona aunque la tienda esté cerrada o el pedido sea menor al mínimo. Con **cocina@laesquina.test** el botón no aparece.
+
 ### Compra de punta a punta en el teléfono
 1. Abre la tienda con el teléfono (o F12 → vista de teléfono). Abre un plato con opciones: lo que eliges se tiñe del color de la tienda.
 2. En el carrito, la barra del delivery gratis se llena con ese color. En **Entrega y pago** los pasos van numerados del 1 al 4.

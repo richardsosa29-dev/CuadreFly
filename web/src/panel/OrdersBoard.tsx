@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { bs, usd } from '../lib/format'
 import { canCancelOrders, isKitchen, type Role } from './roles'
+import { IconPlus } from './icons'
+import ManualOrder from './ManualOrder'
 import { useLiveEvents } from './useLiveEvents'
 
 type PanelOrder = {
@@ -57,6 +59,8 @@ function nextActions(o: PanelOrder): [string, string][] {
 }
 
 export default function OrdersBoard({ slug, role }: { slug: string; role: Role }) {
+  const [manual, setManual] = useState(false)
+  const [created, setCreated] = useState<number | null>(null)
   const [orders, setOrders] = useState<PanelOrder[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [soundOn, setSoundOn] = useState(false)
@@ -150,7 +154,12 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
             {plural(active, 'pedido activo', 'pedidos activos')} · {plural(closed.length, 'cerrado', 'cerrados')} hoy
           </span>
         )}
-        <button className={`btn small ${soundOn ? 'btn-outline' : 'btn-primary'} sound-btn`} onClick={enableSound} disabled={soundOn}>
+        {canCancelOrders(role) && (
+          <button className="btn btn-primary small new-order-btn" onClick={() => setManual(true)}>
+            <IconPlus size={16} /> Nuevo pedido
+          </button>
+        )}
+        <button className={`btn small btn-outline sound-btn ${soundOn ? 'is-on' : ''}`} onClick={enableSound} disabled={soundOn}>
           <SoundIcon on={soundOn} />
           {soundOn ? 'Sonido activo' : 'Activar sonido'}
         </button>
@@ -200,6 +209,23 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
           </ul>
         </details>
       )}
+      {manual && (
+        <ManualOrder
+          slug={slug}
+          onClose={() => setManual(false)}
+          onCreated={(n) => {
+            setManual(false)
+            setCreated(n)
+            // Lo cargó esta misma pantalla: el aviso de «pedido nuevo» sobra aquí (en cocina sí sale).
+            setFresh((prev) => prev.filter((x) => x !== n))
+            load()
+            window.setTimeout(() => setCreated(null), 4000)
+          }}
+        />
+      )}
+      <div className={`toast${created !== null ? ' show' : ''}`} role="status" aria-live="polite">
+        {created !== null && `Pedido #${created} creado. Ya está en «Nuevos».`}
+      </div>
     </section>
   )
 }
@@ -228,6 +254,7 @@ function OrderCard({
         <span className={`pill pill-${o.fulfillment}`}>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span>
         {o.channel === 'whatsapp' && <span className="pill">WhatsApp</span>}
         {o.channel === 'web' && <span className="pill pill-paid">Pagado</span>}
+        {o.channel === 'manual' && <span className="pill pill-manual">Caja</span>}
         <span className={`order-age ${late ? 'is-late' : ''}`}>{late ? `Atrasado ${minutes} min` : o.scheduled_for ? o.when_label : `hace ${Math.max(0, minutes)} min`}</span>
       </header>
       <ul className="order-items">
