@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { bs, rate, TAG_LABELS, toBsCents, usd } from '../lib/format'
 import type { ProductCard } from '../lib/types'
 import ProductSheet from './ProductSheet'
+import StoreHero from './StoreHero'
 import { useStore } from './StoreContext'
 
 export default function StorePage() {
@@ -33,18 +34,17 @@ export default function StorePage() {
 
   return (
     <>
-      <header className="store-hero">
-        <div className="store-logo" aria-hidden="true">
-          {store.logo_url ? <img src={store.logo_url} alt="" /> : store.name.charAt(0)}
-        </div>
-        <div className="store-id">
-          <h1>{store.name}</h1>
-          {store.tagline && <p>{store.tagline}</p>}
-        </div>
-        <span className="rate-chip" title={`Tasa BCV del ${data.rate.day}`}>
-          BCV {rate(data.rate.value)}
-        </span>
-      </header>
+      <StoreHero
+        name={store.name}
+        tagline={store.tagline}
+        logoUrl={store.logo_url}
+        coverUrl={store.cover_url}
+        aside={
+          <span className="rate-chip" title={`Tasa BCV del ${data.rate.day}`}>
+            BCV {rate(data.rate.value)}
+          </span>
+        }
+      />
 
       <main className="store-body">
         {!store.is_open && (

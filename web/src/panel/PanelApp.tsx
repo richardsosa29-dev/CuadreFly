@@ -9,6 +9,9 @@ import { canSeePayments, isManager, type Role } from './roles'
 
 // Solo el superadmin descarga el código de la pantalla de tiendas.
 const AdminTenants = lazy(() => import('../admin/AdminTenants'))
+// Los ajustes de la tienda solo los abre el dueño o el gerente: se cargan aparte.
+const StoreSettings = lazy(() => import('./StoreSettings'))
+const DeliverySettings = lazy(() => import('./DeliverySettings'))
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PaymentsPanel from './PaymentsPanel'
@@ -156,6 +159,8 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         {isManager(role) && <NavLink to={`/panel/${slug}/caja`}>Caja</NavLink>}
         {canSeePayments(role) && <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>}
         <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
+        {isManager(role) && <NavLink to={`/panel/${slug}/mi-tienda`}>Mi tienda</NavLink>}
+        {isManager(role) && <NavLink to={`/panel/${slug}/entrega`}>Entrega</NavLink>}
       </nav>
       <Routes>
         <Route index element={<OrdersBoard slug={slug} role={role} />} />
@@ -168,6 +173,30 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
           element={canSeePayments(role) ? <PaymentsPanel slug={slug} /> : <Navigate to={`/panel/${slug}`} replace />}
         />
         <Route path="menu" element={<MenuEditor slug={slug} role={role} />} />
+        <Route
+          path="mi-tienda"
+          element={
+            isManager(role) ? (
+              <Suspense fallback={<div className="skeleton-row tall" aria-busy="true" />}>
+                <StoreSettings slug={slug} />
+              </Suspense>
+            ) : (
+              <Navigate to={`/panel/${slug}`} replace />
+            )
+          }
+        />
+        <Route
+          path="entrega"
+          element={
+            isManager(role) ? (
+              <Suspense fallback={<div className="skeleton-row tall" aria-busy="true" />}>
+                <DeliverySettings slug={slug} />
+              </Suspense>
+            ) : (
+              <Navigate to={`/panel/${slug}`} replace />
+            )
+          }
+        />
       </Routes>
     </main>
   )

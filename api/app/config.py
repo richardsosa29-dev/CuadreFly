@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     seed_password: str = _DEV_SEED_PASSWORD
 
+    # Logos y portadas subidos desde el panel (en Docker, la carpeta api/media).
+    media_dir: str = "media"
+
     # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
     login_tries_per_email: int = 5
     login_tries_per_ip: int = 30

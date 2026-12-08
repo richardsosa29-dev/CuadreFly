@@ -20,6 +20,9 @@ export default function ProductSheet({ slug, productId, rateValue, onClose, onAd
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
   const dialogRef = useRef<HTMLDivElement>(null)
+  // Al cerrar, la ficha baja (sale por donde entró) y luego se avisa al padre.
+  const [closing, setClosing] = useState(false)
+  const afterClose = useRef<() => void>(() => {})
 
   useEffect(() => {
     let alive = true
@@ -45,12 +48,28 @@ export default function ProductSheet({ slug, productId, rateValue, onClose, onAd
   const closeRef = useRef(onClose)
   closeRef.current = onClose
 
+  function dismiss(then: () => void = () => closeRef.current()) {
+    if (closing) return
+    let done = false
+    // Una sola vez, aunque lleguen el fin de la animación y el respaldo.
+    afterClose.current = () => {
+      if (done) return
+      done = true
+      then()
+    }
+    setClosing(true)
+    // Respaldo por si el navegador no dispara el fin de la animación.
+    window.setTimeout(() => afterClose.current(), 320)
+  }
+  const dismissRef = useRef(dismiss)
+  dismissRef.current = dismiss
+
   useEffect(() => {
     // Al cerrar, el foco vuelve al plato que se abrió (teclado y lector de pantalla no se pierden).
     const opener = document.activeElement as HTMLElement | null
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        closeRef.current()
+        dismissRef.current()
         return
       }
       if (e.key !== 'Tab' || !dialogRef.current) return
@@ -107,7 +126,7 @@ export default function ProductSheet({ slug, productId, rateValue, onClose, onAd
 
   function add() {
     if (!product || missing.length) return
-    onAdd({
+    const line = {
       product_id: product.id,
       name: product.name,
       unit_price_usd_cents: unitCents,
@@ -118,21 +137,25 @@ export default function ProductSheet({ slug, productId, rateValue, onClose, onAd
           .filter((o) => picked[g.id]?.includes(o.id))
           .map((o) => ({ group: g.name, id: o.id, name: o.name, price_delta_usd_cents: o.price_delta_usd_cents })),
       ),
-    })
+    }
+    dismiss(() => onAdd(line))
   }
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
+    <div className={`sheet-backdrop ${closing ? 'closing' : ''}`} onClick={() => dismiss()}>
       <div
-        className="sheet"
+        className={`sheet ${closing ? 'closing' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={product?.name ?? 'Detalle del plato'}
         tabIndex={-1}
         ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) afterClose.current()
+        }}
       >
-        <button className="sheet-close" onClick={onClose} aria-label="Cerrar">
+        <button className="sheet-close" onClick={() => dismiss()} aria-label="Cerrar">
           ×
         </button>
 

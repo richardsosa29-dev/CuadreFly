@@ -11,3 +11,7 @@ arq>=0.26,<1
 redis>=5,<7
 tzdata
 cryptography>=43,<47
+# Revisar y re-codificar las imágenes que suben los comercios
+pillow>=11,<13
+# Recibir archivos (logo y portada)
+python-multipart>=0.0.18,<1

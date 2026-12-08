@@ -32,7 +32,10 @@ export const session = {
 
 export async function api<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers)
-  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+  // Con FormData (subir imágenes) el navegador pone el Content-Type con su separador.
+  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
   if (init.auth && session.token) headers.set('Authorization', `Bearer ${session.token}`)
 
   let res: Response

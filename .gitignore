@@ -7,3 +7,5 @@ dist/
 .vite/
 *.tsbuildinfo
 .DS_Store
+# Imágenes subidas en la demo local
+api/media/

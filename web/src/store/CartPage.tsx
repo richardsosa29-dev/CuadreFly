@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { bs, toBsCents, usd } from '../lib/format'
@@ -169,7 +170,7 @@ export default function CartPage() {
                 : `Te faltan ${usd(remainingForFree)} para el delivery gratis`}
             </p>
             <div className="bar">
-              <span style={{ width: `${Math.min(100, ((freeFrom! - remainingForFree) / freeFrom!) * 100)}%` }} />
+              <span style={{ '--progress': Math.min(1, (freeFrom! - remainingForFree) / freeFrom!) } as CSSProperties} />
             </div>
           </div>
         )}

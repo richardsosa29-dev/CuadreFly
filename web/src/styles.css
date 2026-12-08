@@ -17,6 +17,10 @@
   --brand-ink: var(--accent-ink);
   --on-brand: #ffffff;
   --radius: 16px;
+  /* Curvas de movimiento (Emil Kowalski): las de CSS por defecto son flojas. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: Inter, system-ui, sans-serif;
   color-scheme: light;
@@ -207,12 +211,38 @@ a {
 }
 
 .segmented {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   background: #ddcdb6;
   border-radius: 14px;
   padding: 4px;
+}
+
+/* La opción elegida es una pastilla que se desliza de un lado al otro. */
+.segmented::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(74 46 36 / 0.15);
+  opacity: 0;
+  transition: translate 220ms var(--ease-in-out), opacity 150ms ease;
+}
+
+.segmented:has(> button.active)::before {
+  opacity: 1;
+}
+
+.segmented:has(> button:nth-child(2).active)::before {
+  translate: calc(100% + 4px) 0;
 }
 
 .segmented button {
@@ -224,10 +254,12 @@ a {
   color: var(--muted);
 }
 
+.segmented button {
+  transition: color 150ms ease, scale 160ms var(--ease-out);
+}
+
 .segmented button.active {
-  background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 3px rgb(74 46 36 / 0.15);
 }
 
 .fulfillment-info {
@@ -446,17 +478,19 @@ section h2 {
   place-items: center;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
   z-index: 10;
+  transition: translate 300ms var(--ease-out), scale 160ms var(--ease-out);
 }
 
 .wa-fab.raised {
   /* Por encima de la barra del carrito, que crece con la letra. */
-  bottom: calc(6rem + env(safe-area-inset-bottom));
+  translate: 0 calc(20px - 6rem - env(safe-area-inset-bottom));
 }
 
 .cart-bar {
   position: fixed;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
+  transition: opacity 250ms var(--ease-out), translate 300ms var(--ease-out), scale 160ms var(--ease-out);
   bottom: calc(16px + env(safe-area-inset-bottom));
   width: min(528px, calc(100vw - 32px));
   min-height: 3.75rem;
@@ -622,7 +656,9 @@ a.cart-bar {
   height: 100%;
   background: var(--brand);
   border-radius: inherit;
-  transition: width 300ms ease-out;
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+  transition: transform 300ms var(--ease-out);
 }
 
 .totals {
@@ -775,7 +811,8 @@ main + .bottom-action {
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.field select {
   min-height: 48px;
   padding: 10px 12px;
   border-radius: 12px;
@@ -1059,7 +1096,7 @@ main + .bottom-action {
   border-radius: 50%;
   border: 3px solid rgb(168 56 26 / 0.25);
   border-top-color: var(--danger);
-  animation: spin 900ms linear infinite;
+  animation: spin 700ms linear infinite;
 }
 
 @keyframes spin {
@@ -1123,7 +1160,11 @@ main + .bottom-action {
   align-items: flex-end;
   justify-content: center;
   z-index: 20;
-  animation: fade-in 150ms ease-out;
+  animation: fade-in 250ms ease-out;
+}
+
+.sheet-backdrop.closing {
+  animation: fade-out 200ms ease-out forwards;
 }
 
 .sheet {
@@ -1138,7 +1179,11 @@ main + .bottom-action {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: slide-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sheet-in 380ms var(--ease-drawer);
+}
+
+.sheet.closing {
+  animation: sheet-out 200ms var(--ease-out) forwards;
 }
 
 .sheet:focus {
@@ -1298,12 +1343,6 @@ main + .bottom-action {
   opacity: 0.85;
 }
 
-@keyframes slide-up {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
-}
 
 @keyframes fade-in {
   from {
@@ -1311,17 +1350,25 @@ main + .bottom-action {
   }
 }
 
-/* Quien pide menos movimiento en su sistema no ve animaciones ni brillos de carga. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+
 
 /* --- Estados ------------------------------------------------------------- */
 
@@ -1587,7 +1634,15 @@ main + .bottom-action {
 .panel-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 16px;
+  margin: 0 -16px 16px;
+  padding: 0 16px;
+  /* Con seis pestañas, en el teléfono se desplazan de lado en vez de apretarse. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.panel-tabs a {
+  flex: none;
 }
 
 .panel-tabs a {
@@ -1963,8 +2018,10 @@ main + .bottom-action {
   transition: opacity 0.15s;
 }
 
-.hour-bar:hover .hour-fill {
-  opacity: 0.8;
+@media (hover: hover) and (pointer: fine) {
+  .hour-bar:hover .hour-fill {
+    opacity: 0.8;
+  }
 }
 
 .hour-value,
@@ -2351,6 +2408,7 @@ main + .bottom-action {
 /* --- Aviso de pedido nuevo ------------------------------------------- */
 
 .new-order-banner {
+  transition: opacity 250ms var(--ease-out), translate 250ms var(--ease-out);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2373,4 +2431,121 @@ main + .bottom-action {
 .hour-chart:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
+}
+
+/* --- Respuesta al tocar (Emil Kowalski) ------------------------------ */
+/* Todo lo que se presiona se encoge un poco: la interfaz confirma que te escuchó.
+   Se usa la propiedad `scale` para no pisar otros `transform`. */
+
+.btn,
+.chip,
+.popular-card,
+.product-row,
+.stepper button,
+.sheet-close,
+.slot,
+.panel-tabs a {
+  transition: scale 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.btn:active:not(:disabled),
+.chip:active,
+.segmented button:active:not(:disabled),
+.stepper button:active:not(:disabled),
+.sheet-close:active,
+.slot:active:not(:disabled),
+.panel-tabs a:active,
+.wa-fab:active,
+.cart-bar:active {
+  scale: 0.97;
+}
+
+/* Las tarjetas grandes se encogen menos: un 3 % en algo ancho se nota demasiado. */
+.popular-card:active,
+.product-row:active {
+  scale: 0.985;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--field-border);
+  }
+
+  .btn-primary:hover:not(:disabled),
+  .btn-brand:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .product-row:hover,
+  .popular-card:hover,
+  .chip:hover {
+    border-color: var(--field-border);
+  }
+}
+
+/* --- Entradas con @starting-style ------------------------------------ */
+
+@starting-style {
+  .cart-bar {
+    opacity: 0;
+    translate: -50% 24px;
+  }
+
+  .new-order-banner {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+/* --- Menos movimiento ------------------------------------------------- */
+/* Menos movimiento no es cero movimiento: se quitan desplazamientos y escalas,
+   se conservan los fundidos que ayudan a entender qué cambió. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .sheet {
+    animation: fade-in 200ms ease;
+  }
+
+  .sheet.closing {
+    animation: fade-out 150ms ease forwards;
+  }
+
+  .skeleton-row {
+    animation: none;
+  }
+
+  .segmented::before,
+  .wa-fab,
+  .cart-bar,
+  .new-order-banner,
+  .free-progress .bar span {
+    transition-property: opacity;
+  }
+
+  *:active {
+    scale: none !important;
+  }
+}
+
+/* --- Portada de la tienda --------------------------------------------- */
+
+.store-hero.has-cover {
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+}
+
+.store-hero.has-cover .store-id h1,
+.store-hero.has-cover .store-id h3,
+.store-hero.has-cover .store-id p {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.store-id h3 {
+  margin: 0;
+  font: 800 1.25rem/1.15 var(--font-display);
 }

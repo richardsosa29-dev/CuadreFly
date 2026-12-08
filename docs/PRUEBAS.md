@@ -84,6 +84,14 @@ Usa «Salir» en el panel y entra con cada usuario:
 2. Crea una tienda. La contraseña temporal del dueño aparece una sola vez: cópiala. Al entrar, el dueño tiene que cambiarla.
 3. Suspende una tienda y entra con su dueño: el panel avisa que la tienda está suspendida.
 
+### Mi tienda y Entrega
+1. Entra como **dueno@laesquina.test** y abre la pestaña **Mi tienda**.
+2. Toca otro color: la vista previa cambia al instante. Sube un logo y una foto de portada (JPG o PNG de tu computadora).
+3. Pulsa «Guardar y publicar» y abre la tienda: ya se ve con lo nuevo.
+4. Abre **Entrega**: agrega una zona, cambia el pedido mínimo o cierra un día, y guarda. La tienda lo usa de inmediato.
+5. Apaga «Recibir pedidos» y guarda: la tienda dice que está cerrada.
+6. Con **caja** o **cocina**, esas pestañas no aparecen.
+
 ### Importar el menú
 En Menú, pulsa «Importar desde Excel» y descarga la plantilla. Llénala en Excel y súbela. Revisa la vista previa y aplica.
 
