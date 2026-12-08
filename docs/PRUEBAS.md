@@ -101,7 +101,7 @@ Hazlo en **Chrome** (el navegador de Claude no permite instalar ni funcionar sin
 5. Ve a la entrega: el botón dice «Sin conexión · tu pedido te espera» y no deja enviar. Vuelve a **No throttling**: el botón se activa solo.
 6. «Ahora no» oculta la tarjeta para esa tienda. Para verla de nuevo: F12 → Application → Local storage → borra `cf.install.hidden.laesquina`.
 
-En un teléfono real, instalar y abrir sin señal necesita HTTPS: funcionará cuando la tienda se abra por el túnel de Cloudflare o en su dominio. Por la IP de la red local (`http://192.168…`) la tienda abre, pero el navegador no deja instalarla.
+En un teléfono real, instalar y abrir sin señal necesita HTTPS: abre la tienda por el túnel de Cloudflare (ver «Abrirla en el teléfono» en el README) o en su dominio. Por la IP de la red local (`http://192.168…`) la tienda abre, pero el navegador no deja instalarla.
 
 ### Panel nuevo e Inicio
 1. Entra como **dueno@laesquina.test**. Llegas a **Inicio**: portada con el estado de la tienda, ventas y pedidos de hoy, «Pon tu tienda a punto» con los pasos que faltan y lo más pedido.

@@ -55,6 +55,17 @@ services:
     depends_on:
       - api
 
+  # Túnel temporal de Cloudflare (sin cuenta): da una URL https://….trycloudflare.com que apunta a la web.
+  # Solo arranca si se pide: docker compose --profile tunel up -d tunel ; la URL sale en los logs.
+  tunel:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ["tunel"]
+    command: tunnel --no-autoupdate --url http://web:5173
+    # Cloudflare a veces limita las peticiones de túneles temporales (429): reintenta solo.
+    restart: on-failure
+    depends_on:
+      - web
+
 volumes:
   pgdata:
   web_node_modules:

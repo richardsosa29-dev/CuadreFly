@@ -32,6 +32,19 @@ Usuarios de prueba (los crea el seed): `admin@cuadrefly.test` (superadmin), `due
 
 Los puertos del host son 5173 (web), 8010 (API) y 5433 (PostgreSQL).
 
+### Abrirla en el teléfono (túnel de Cloudflare)
+
+Un túnel temporal da una dirección `https://….trycloudflare.com` que llega a tu computadora, sin cuenta ni configuración. Con HTTPS la tienda se puede instalar y abrir sin señal.
+
+```powershell
+docker compose --profile tunel up -d tunel
+docker compose logs tunel | Select-String trycloudflare
+```
+
+Abre en el teléfono la dirección que aparece, más `/t/laesquina` para la tienda o `/panel` para el panel. Cada vez que arranca el túnel la dirección cambia. Para cerrarlo: `docker compose stop tunel`.
+
+Mientras está abierto, cualquiera con la dirección ve la demo y las contraseñas de prueba están en el repositorio: ciérralo al terminar. Si Cloudflare responde «429» (demasiadas peticiones), el servicio reintenta solo en unos segundos. Las tiendas por subdominio (`laesquina.localhost`) no pasan por el túnel; usa `/t/<tienda>`.
+
 ## Reglas del código
 
 - **Aislamiento por comercio:** toda tabla de un comercio hereda `TenantScoped` y se consulta con `TenantContext` (`api/app/tenancy.py`), que filtra por `tenant_id`. Lo de otro comercio responde 404.
