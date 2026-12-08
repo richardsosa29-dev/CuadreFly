@@ -41,7 +41,7 @@ docker compose --profile tunel up -d tunel
 docker compose logs tunel | Select-String trycloudflare
 ```
 
-Abre en el teléfono la dirección que aparece, más `/t/laesquina` para la tienda o `/panel` para el panel. Cada vez que arranca el túnel la dirección cambia. Para cerrarlo: `docker compose stop tunel`.
+Abre en el teléfono la dirección que aparece, más `/t/laesquina` para la tienda o `/panel` para el panel. Cada vez que arranca el túnel la dirección cambia. Para cerrarlo: `docker compose stop tunel`. Si la dirección deja de abrir (los túneles temporales se caen tras un rato), pide una nueva con `docker compose --profile tunel up -d --force-recreate tunel` y vuelve a leer los logs.
 
 Mientras está abierto, cualquiera con la dirección ve la demo y las contraseñas de prueba están en el repositorio: ciérralo al terminar. Si Cloudflare responde «429» (demasiadas peticiones), el servicio reintenta solo en unos segundos. Las tiendas por subdominio (`laesquina.localhost`) no pasan por el túnel; usa `/t/<tienda>`.
 

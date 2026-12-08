@@ -60,7 +60,7 @@ services:
   tunel:
     image: cloudflare/cloudflared:2025.11.1
     profiles: ["tunel"]
-    command: tunnel --no-autoupdate --url http://web:5173
+    command: tunnel --no-autoupdate --protocol http2 --url http://web:5173
     # Cloudflare a veces limita las peticiones de túneles temporales (429): reintenta solo.
     restart: on-failure
     depends_on:
