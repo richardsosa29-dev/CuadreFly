@@ -179,7 +179,7 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
         tagline=data["tagline"],
         cuisine=data["cuisine"],
         brand_color=data["brand_color"],
-        whatsapp=data["whatsapp"],
+        whatsapp=settings.demo_whatsapp or data["whatsapp"],
         address=data["address"],
         city=data["city"],
         plan=data["plan"],

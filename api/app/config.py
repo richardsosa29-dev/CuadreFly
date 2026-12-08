@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     credentials_key: str = _DEV_CREDENTIALS_KEY
 
     seed_password: str = _DEV_SEED_PASSWORD
+    # WhatsApp de prueba para las tiendas del seed (formato 58412…). Vacío: los números de ejemplo.
+    demo_whatsapp: str | None = None
 
     # Logos y portadas subidos desde el panel (en Docker, la carpeta api/media).
     media_dir: str = "media"
