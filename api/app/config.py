@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     # Logos y portadas subidos desde el panel (en Docker, la carpeta api/media).
     media_dir: str = "media"
 
+    # Cabecera con la IP real del cliente cuando la API está detrás de un proxy de confianza.
+    # Con el túnel de Cloudflare: cf-connecting-ip. Vacío: la IP de la conexión (desarrollo).
+    # Solo es seguro si la API no se puede alcanzar sin pasar por ese proxy.
+    trusted_ip_header: str | None = None
+
     # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
     login_tries_per_email: int = 5
     login_tries_per_ip: int = 30

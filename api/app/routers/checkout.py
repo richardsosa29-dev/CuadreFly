@@ -26,6 +26,7 @@ from ..orders import (
     whatsapp_message,
 )
 from ..r4.reconcile import mark_paid
+from ..ratelimit import client_ip
 from ..rates import current_rate
 from ..tenancy import PublicTenant
 
@@ -192,7 +193,7 @@ async def attach_reference(
     completa y el teléfono desde el que pagó. Los intentos están limitados y todos los fallos dan el
     mismo mensaje, para que no se pueda adivinar ni reclamar el pago de otra persona."""
     order = await _pending_order(ctx, order_id)
-    ip = request.client.host if request.client else "desconocida"
+    ip = client_ip(request)
     await _count_try(f"reftry:order:{order.id}", REFERENCE_TRIES_PER_ORDER)
     await _count_try(f"reftry:ip:{ip}", REFERENCE_TRIES_PER_IP)
 

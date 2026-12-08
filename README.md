@@ -45,6 +45,10 @@ Abre en el teléfono la dirección que aparece, más `/t/laesquina` para la tien
 
 Mientras está abierto, cualquiera con la dirección ve la demo y las contraseñas de prueba están en el repositorio: ciérralo al terminar. Si Cloudflare responde «429» (demasiadas peticiones), el servicio reintenta solo en unos segundos. Las tiendas por subdominio (`laesquina.localhost`) no pasan por el túnel; usa `/t/<tienda>`.
 
+## Producción
+
+Imágenes compiladas (nginx sirve la app y pasa `/api` y `/r4` a la API), túnel de Cloudflare con nombre, IP real del cliente, copias diarias de la base y comandos `python -m app.manage crear-admin | tasa`. Paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
 ## Reglas del código
 
 - **Aislamiento por comercio:** toda tabla de un comercio hereda `TenantScoped` y se consulta con `TenantContext` (`api/app/tenancy.py`), que filtra por `tenant_id`. Lo de otro comercio responde 404.

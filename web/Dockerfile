@@ -1,0 +1,18 @@
+# Producción: compila la web y la sirve con nginx, que además reenvía /api a la API.
+# En la laptop no se usa: docker-compose.yml corre Vite en modo desarrollo.
+
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+# Dominio de las tiendas: laesquina.<VITE_ROOT_DOMAIN>
+ARG VITE_ROOT_DOMAIN=cuadrefly.app
+ENV VITE_ROOT_DOMAIN=$VITE_ROOT_DOMAIN
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/healthz || exit 1

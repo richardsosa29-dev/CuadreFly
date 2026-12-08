@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..config import settings
 from ..db import get_session
 from ..r4.reconcile import process_event, store_event, tenant_for_token
+from ..ratelimit import client_ip
 
 router = APIRouter(prefix="/r4", tags=["r4"])
 
@@ -19,7 +20,7 @@ router = APIRouter(prefix="/r4", tags=["r4"])
 def _check_ip(request: Request) -> None:
     if settings.r4_mode == "simulator":
         return
-    ip = request.client.host if request.client else ""
+    ip = client_ip(request)
     if ip not in settings.r4_allowed_ips:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Origen no permitido")
 

@@ -9,3 +9,6 @@ dist/
 .DS_Store
 # Imágenes subidas en la demo local
 api/media/
+# Producción: secretos y copias de la base de datos
+.env.prod
+backups/

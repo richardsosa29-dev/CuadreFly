@@ -3,11 +3,18 @@
 from fastapi import HTTPException, Request, status
 
 from . import events
+from .config import settings
 
 _DOWN = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Estamos con un problema momentáneo. Intenta en un minuto.")
 
 
 def client_ip(request: Request) -> str:
+    """IP del cliente. Detrás del túnel de Cloudflare la conexión viene del proxy, así que se lee
+    la cabecera que configura TRUSTED_IP_HEADER (la pone Cloudflare y el cliente no puede falsearla)."""
+    if settings.trusted_ip_header:
+        value = request.headers.get(settings.trusted_ip_header, "").split(",")[0].strip()
+        if value:
+            return value
     return request.client.host if request.client else "?"
 
 

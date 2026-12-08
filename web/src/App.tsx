@@ -1,16 +1,20 @@
-import { Link, Route, Routes, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import DevBank from './DevBank'
 import PanelApp from './panel/PanelApp'
 import StoreApp from './store/StoreApp'
 
 const RESERVED = new Set(['www', 'app', 'panel', 'admin', 'api'])
 
-/** La tienda se identifica por subdominio: laesquina.localhost o laesquina.cuadrefly.app. */
+// Dominio raíz de las tiendas, fijado al compilar (VITE_ROOT_DOMAIN). laesquina.<dominio> abre esa tienda.
+const ROOT_DOMAIN = (import.meta.env.VITE_ROOT_DOMAIN ?? 'cuadrefly.app').toLowerCase()
+
+/** La tienda se identifica por subdominio: laesquina.localhost o laesquina.<dominio raíz>. */
 export function slugFromHost(hostname: string): string | null {
-  const parts = hostname.toLowerCase().split('.')
+  const host = hostname.toLowerCase()
+  const parts = host.split('.')
   let candidate: string | null = null
   if (parts.length === 2 && parts[1] === 'localhost') candidate = parts[0]
-  if (parts.length === 3 && parts[1] === 'cuadrefly' && parts[2] === 'app') candidate = parts[0]
+  if (host.endsWith(`.${ROOT_DOMAIN}`) && parts.length === ROOT_DOMAIN.split('.').length + 1) candidate = parts[0]
   return candidate && !RESERVED.has(candidate) ? candidate : null
 }
 
@@ -26,8 +30,9 @@ export default function App() {
         <>
           {/* Respaldo por ruta, para la URL temporal del túnel que no admite subdominios. */}
           <Route path="/t/:slug/*" element={<StoreFromPath />} />
-          <Route path="/banco" element={<DevBank />} />
-          <Route path="*" element={<DevIndex />} />
+          {/* El banco simulado y el índice de demo solo existen en la laptop. */}
+          {import.meta.env.DEV && <Route path="/banco" element={<DevBank />} />}
+          <Route path="*" element={import.meta.env.DEV ? <DevIndex /> : <Navigate to="/panel" replace />} />
         </>
       )}
     </Routes>

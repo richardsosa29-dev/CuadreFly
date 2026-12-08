@@ -18,7 +18,15 @@ from .routers import (
     store_settings,
 )
 
-app = FastAPI(title="CuadreFly API", version="0.1.0")
+# La documentación interactiva solo en la laptop: en producción no se publica el mapa de la API.
+_docs = settings.is_dev
+app = FastAPI(
+    title="CuadreFly API",
+    version="0.1.0",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 
 app.include_router(public.router)
 app.include_router(pwa.router)
