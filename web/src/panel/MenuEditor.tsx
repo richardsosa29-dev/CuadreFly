@@ -46,16 +46,13 @@ export default function MenuEditor({ slug, role }: { slug: string; role: Role })
   return (
     <section className="menu-editor">
       <div className="menu-editor-head">
-        <h2>Menú y productos</h2>
+        <p className="hint">Pausa un plato cuando se acabe; vuelve a la tienda al activarlo.</p>
         <div className="menu-editor-actions">
           {manager && !importing && (
             <button type="button" className="btn btn-ghost" onClick={() => setImporting(true)}>
               Importar desde Excel
             </button>
           )}
-          <a className="btn btn-ghost" href={`/t/${slug}`} target="_blank" rel="noreferrer">
-            Ver tienda
-          </a>
         </div>
       </div>
       {importing && <MenuImport slug={slug} onApplied={load} onClose={() => setImporting(false)} />}

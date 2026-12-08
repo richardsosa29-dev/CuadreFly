@@ -107,6 +107,14 @@ En un teléfono real, instalar y abrir sin señal necesita HTTPS: funcionará cu
 1. Entra como **dueno@laesquina.test**. Llegas a **Inicio**: portada con el estado de la tienda, ventas y pedidos de hoy, «Pon tu tienda a punto» con los pasos que faltan y lo más pedido.
 2. La barra lateral oscura lleva a cada sección. En el teléfono se vuelve una franja arriba con pestañas que se deslizan.
 3. Pedidos ahora está en `/panel/laesquina/pedidos`. Caja y cocina entran directo ahí.
+4. En **Pedidos**, cada columna tiene su color (nuevos fucsia, en preparación naranja, listos verde, programados violeta) y dice qué falta cuando está vacía. Pasa un pedido a «Preparar»: la tarjeta cambia de columna y de color. Tras 30 minutos sin avanzar, la tarjeta se marca en rojo con «Atrasado».
+5. En **Caja**, las flechas cambian de día; el gráfico de ventas por hora muestra una barra por hora. **Pagos** muestra lo cobrado hoy por Pago Móvil y los pagos sin pedido.
+
+### Compra de punta a punta en el teléfono
+1. Abre la tienda con el teléfono (o F12 → vista de teléfono). Abre un plato con opciones: lo que eliges se tiñe del color de la tienda.
+2. En el carrito, la barra del delivery gratis se llena con ese color. En **Entrega y pago** los pasos van numerados del 1 al 4.
+3. Elige Pago Móvil: el monto en Bs va en una tarjeta oscura con el tiempo que le queda. Pulsa «Demo: simular el Pago Móvil desde el banco».
+4. En **Seguir mi pedido** la cabecera dice el estado actual con una barra de avance. Muévelo desde el panel y espera unos segundos: cambia solo.
 
 ### Editar el menú
 1. Abre **Menú**. A la izquierda están las categorías; las flechas cambian su orden en la tienda.

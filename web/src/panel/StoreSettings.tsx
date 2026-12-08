@@ -125,14 +125,10 @@ export default function StoreSettings({ slug }: { slug: string }) {
 
   return (
     <section className="settings">
-      <div className="menu-editor-head">
+      <div className="page-intro">
         <div>
-          <h2>Mi tienda</h2>
           <p className="hint">Así te ven tus clientes. Los cambios se publican al guardar.</p>
         </div>
-        <a className="btn" href={`/t/${saved.slug}`} target="_blank" rel="noreferrer">
-          Ver tienda
-        </a>
       </div>
 
       <div className="settings-grid">

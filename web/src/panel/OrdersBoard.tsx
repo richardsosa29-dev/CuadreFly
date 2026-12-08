@@ -29,16 +29,16 @@ const POLL_MS = 30_000
 const LATE_MINUTES = 30
 const SCHEDULED_AHEAD_MIN = 60
 
-type Column = { key: string; title: string; filter: (o: PanelOrder, now: number) => boolean }
+type Column = { key: string; title: string; empty: string; filter: (o: PanelOrder, now: number) => boolean }
 
 const isFarScheduled = (o: PanelOrder, now: number) =>
   o.scheduled_for != null && new Date(o.scheduled_for).getTime() - now > SCHEDULED_AHEAD_MIN * 60_000
 
 const COLUMNS: Column[] = [
-  { key: 'new', title: 'Nuevos', filter: (o, now) => o.status === 'new' && !isFarScheduled(o, now) },
-  { key: 'preparing', title: 'En preparación', filter: (o) => o.status === 'preparing' },
-  { key: 'ready', title: 'Listos o en camino', filter: (o) => o.status === 'ready' || o.status === 'on_the_way' },
-  { key: 'scheduled', title: 'Programados', filter: (o, now) => o.status === 'new' && isFarScheduled(o, now) },
+  { key: 'new', title: 'Nuevos', empty: 'Sin pedidos por aceptar', filter: (o, now) => o.status === 'new' && !isFarScheduled(o, now) },
+  { key: 'preparing', title: 'En preparación', empty: 'La cocina está libre', filter: (o) => o.status === 'preparing' },
+  { key: 'ready', title: 'Listos o en camino', empty: 'Nada esperando salida', filter: (o) => o.status === 'ready' || o.status === 'on_the_way' },
+  { key: 'scheduled', title: 'Programados', empty: 'Sin pedidos para más tarde', filter: (o, now) => o.status === 'new' && isFarScheduled(o, now) },
 ]
 
 function nextActions(o: PanelOrder): [string, string][] {
@@ -136,17 +136,22 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
   if (!orders && !error) return <div className="skeleton-row tall" aria-busy="true" />
 
   const closed = (orders ?? []).filter((o) => o.status === 'delivered' || o.status === 'cancelled')
+  const active = (orders ?? []).length - closed.length
 
   return (
     <section className="orders">
-      <div className="menu-editor-head">
-        <h2>
-          Pedidos{' '}
-          <span className={`live-dot ${live ? 'on' : ''}`} title={live ? 'Conectado en vivo' : 'Reconectando…'}>
-            {live ? 'En vivo' : 'Reconectando…'}
+      <div className="orders-bar">
+        <span className={`live-chip ${live ? 'on' : ''}`} title={live ? 'Conectado en vivo' : 'Reconectando…'}>
+          <i aria-hidden="true" />
+          {live ? 'En vivo' : 'Reconectando…'}
+        </span>
+        {orders && (
+          <span className="orders-count">
+            {plural(active, 'pedido activo', 'pedidos activos')} · {plural(closed.length, 'cerrado', 'cerrados')} hoy
           </span>
-        </h2>
-        <button className={`btn ${soundOn ? 'btn-ghost' : 'btn-primary'}`} onClick={enableSound} disabled={soundOn}>
+        )}
+        <button className={`btn small ${soundOn ? 'btn-outline' : 'btn-primary'} sound-btn`} onClick={enableSound} disabled={soundOn}>
+          <SoundIcon on={soundOn} />
           {soundOn ? 'Sonido activo' : 'Activar sonido'}
         </button>
       </div>
@@ -164,18 +169,16 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
         )}
       </div>
 
-      {orders && orders.length === 0 && (
-        <p className="empty">Todavía no hay pedidos hoy. Cuando llegue uno, aparece aquí.</p>
-      )}
-
       <div className="board">
         {COLUMNS.map((col) => {
           const list = (orders ?? []).filter((o) => col.filter(o, now))
           return (
-            <div key={col.key} className="board-col">
+            <div key={col.key} className={`board-col col-${col.key}`}>
               <h3>
+                <span className="col-dot" aria-hidden="true" />
                 {col.title} <span className="count">{list.length}</span>
               </h3>
+              {list.length === 0 && <p className="col-empty">{col.empty}</p>}
               {list.map((o) => (
                 <OrderCard key={o.id} order={o} now={now} role={role} onMove={(s) => move(o, s)} />
               ))}
@@ -219,13 +222,13 @@ function OrderCard({
   const late = ['new', 'preparing'].includes(o.status) && minutes > LATE_MINUTES
 
   return (
-    <article className={`order-card ${late ? 'late' : ''}`}>
+    <article className={`order-card st-${o.status} ${late ? 'late' : ''}`}>
       <header>
         <strong>#{o.number}</strong>
         <span className={`pill pill-${o.fulfillment}`}>{o.fulfillment === 'delivery' ? 'Delivery' : 'Pick-up'}</span>
         {o.channel === 'whatsapp' && <span className="pill">WhatsApp</span>}
         {o.channel === 'web' && <span className="pill pill-paid">Pagado</span>}
-        <span className="order-age">{late ? `Atrasado ${minutes} min` : o.scheduled_for ? o.when_label : `hace ${Math.max(0, minutes)} min`}</span>
+        <span className={`order-age ${late ? 'is-late' : ''}`}>{late ? `Atrasado ${minutes} min` : o.scheduled_for ? o.when_label : `hace ${Math.max(0, minutes)} min`}</span>
       </header>
       <ul className="order-items">
         {o.items.map((i, idx) => (
@@ -237,7 +240,7 @@ function OrderCard({
         ))}
       </ul>
       <p className="order-meta">
-        {o.customer_name} · {o.customer_phone}
+        <b>{o.customer_name}</b> · <a href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>
         {o.fulfillment === 'delivery' && (
           <>
             <br />
@@ -253,7 +256,7 @@ function OrderCard({
       </p>
       <footer>
         <span>
-          <b>{usd(o.total_usd_cents)}</b> <small>{bs(o.total_bs_cents)}</small>
+          <b className="order-total">{usd(o.total_usd_cents)}</b> <small>{bs(o.total_bs_cents)}</small>
           <br />
           <small>{o.payment_label}</small>
         </span>
@@ -274,6 +277,19 @@ function OrderCard({
         </span>
       </footer>
     </article>
+  )
+}
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+function SoundIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      {on ? <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /> : <path d="m16 9 6 6M22 9l-6 6" />}
+    </svg>
   )
 }
 

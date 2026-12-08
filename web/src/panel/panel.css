@@ -1950,20 +1950,569 @@ body.theme-panel {
   border-radius: 999px;
 }
 
-/* Tablero de pedidos y piezas que en styles.css tienen tonos cálidos fijos. */
-.theme-panel .board-col {
-  background: #e9ebf3;
+/* --- Pedidos -------------------------------------------------------------- */
+
+.theme-panel .orders-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 18px;
+}
+
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
   border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  font: 600 0.8125rem var(--font-body);
+  color: var(--muted);
+}
+
+.live-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #878ca3;
+}
+
+.live-chip.on {
+  color: var(--ok);
+}
+
+.live-chip.on i {
+  background: #22a35a;
+  animation: live-pulse 2s var(--ease-out) infinite;
+}
+
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(34 163 90 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgb(34 163 90 / 0);
+  }
+}
+
+.orders-count {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.theme-panel .sound-btn {
+  margin-left: auto;
+  gap: 8px;
+}
+
+.theme-panel .new-order-banner {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  animation: banner-in 320ms var(--ease-out);
+}
+
+.theme-panel .new-order-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  background: var(--grad);
+}
+
+.theme-panel .new-order-banner strong {
+  padding-left: 6px;
+}
+
+.theme-panel .new-order-banner .btn {
+  background: #fff;
+  color: var(--ink);
+  border: 0;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+.theme-panel .board {
+  gap: 14px;
+}
+
+.theme-panel .board-col {
+  --col: #878ca3;
+  gap: 10px;
+  padding: 12px;
+  background: color-mix(in srgb, var(--col) 7%, #eef0f6);
+  border: 1px solid color-mix(in srgb, var(--col) 16%, var(--line));
+  border-radius: var(--radius);
+  min-height: 160px;
+}
+
+.theme-panel .col-new {
+  --col: #ff2e63;
+}
+.theme-panel .col-preparing {
+  --col: #f08a00;
+}
+.theme-panel .col-ready {
+  --col: #138a4f;
+}
+.theme-panel .col-scheduled {
+  --col: #7a3cf0;
 }
 
 .theme-panel .board-col h3 {
-  font-family: var(--font-display);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  padding: 2px 4px 4px;
+  font: 700 0.9375rem var(--font-display);
+}
+
+.col-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  background: var(--col);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--col) 22%, transparent);
+}
+
+.theme-panel .board-col .count {
+  margin-left: auto;
+  min-width: 26px;
+  text-align: center;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.col-empty {
+  margin: 0;
+  padding: 18px 10px;
+  border: 1.5px dashed color-mix(in srgb, var(--col) 30%, var(--line));
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  text-align: center;
 }
 
 .theme-panel .order-card {
+  --st: #878ca3;
+  position: relative;
+  gap: 10px;
+  padding: 14px 14px 12px 16px;
   background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  animation: card-in 260ms var(--ease-out);
 }
 
-.theme-panel :is(.order-items, .order-card footer, .menu-row, .pay-rows li) {
+.theme-panel .order-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--st);
+}
+
+.theme-panel .order-card.st-new {
+  --st: #ff2e63;
+}
+.theme-panel .order-card.st-preparing {
+  --st: #f08a00;
+}
+.theme-panel .order-card.st-ready,
+.theme-panel .order-card.st-on_the_way {
+  --st: #138a4f;
+}
+
+.theme-panel .order-card.late {
+  --st: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  box-shadow: 0 0 0 3px rgb(192 38 45 / 0.08), var(--shadow-sm);
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.theme-panel .order-card header strong {
+  font: 800 1.25rem var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+.theme-panel .order-card .pill {
+  padding: 3px 9px;
+  font-weight: 700;
+}
+
+.theme-panel .pill-delivery {
+  background: #fff0e6;
+  color: #b4400b;
+}
+
+.theme-panel .pill-pickup {
+  background: #eeeafd;
+  color: #5b2fc0;
+}
+
+.theme-panel .order-age {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-panel .order-age.is-late {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.theme-panel .order-items {
+  gap: 6px;
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.theme-panel .order-items b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  margin-right: 4px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+}
+
+.theme-panel .order-items .note {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.theme-panel .order-meta {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.theme-panel .order-meta b {
+  color: var(--text);
+}
+
+.theme-panel .order-meta a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+
+.theme-panel .order-card footer {
+  align-items: center;
+  border-top: 0;
+  padding-top: 0;
+}
+
+.order-total {
+  font: 800 1.125rem var(--font-display);
+}
+
+.theme-panel .order-actions .btn {
+  min-height: 40px;
+}
+
+.theme-panel .closed-orders {
+  margin-top: 20px;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-panel .closed-orders ul {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Caja y pagos ------------------------------------------------------- */
+
+.theme-panel .cash-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 420px;
+  margin: 0 0 18px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  text-align: center;
+}
+
+.theme-panel .cash-day h2 {
+  font: 800 1.25rem var(--font-display);
+}
+
+.theme-panel .cash-day .btn {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.375rem;
+}
+
+.theme-panel .kpis {
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.theme-panel .kpi {
+  position: relative;
+  gap: 6px;
+  padding: 20px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.theme-panel .kpi span {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.theme-panel .kpi strong {
+  font: 800 2rem/1.1 var(--font-display);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.theme-panel :is(.kpi-hero, .payments .kpi:first-child) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  isolation: isolate;
+}
+
+.theme-panel :is(.kpi-hero, .payments .kpi:first-child)::after {
+  content: '';
+  position: absolute;
+  inset: -40% -30% auto auto;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: var(--grad);
+  filter: blur(40px);
+  opacity: 0.55;
+  z-index: -1;
+}
+
+.theme-panel :is(.kpi-hero, .payments .kpi:first-child) :is(span, small) {
+  color: var(--ink-text);
+}
+
+.theme-panel :is(.kpi-hero, .payments .kpi:first-child) strong {
+  color: #fff;
+}
+
+.theme-panel .kpi.warn {
+  background: #fff7f2;
+  border-color: #ffd9c2;
+}
+
+.theme-panel .kpi.warn strong {
+  color: #b4400b;
+}
+
+.theme-panel .cash-grid {
+  gap: 16px;
+}
+
+.theme-panel .cash-grid > div {
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.theme-panel :is(.cash-grid, .payments) h3 {
+  margin: 0 0 12px;
+  font: 700 1.0625rem var(--font-display);
+}
+
+.theme-panel .payments h3 {
+  margin-top: 22px;
+}
+
+.theme-panel .cash-grid .hour-chart {
+  margin-bottom: 22px;
+}
+
+.theme-panel .table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: auto;
+}
+
+.theme-panel .data-table th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.theme-panel .data-table :is(th, td) {
   border-color: var(--line);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-panel .data-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+}
+
+.theme-panel .data-table tfoot th {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.theme-panel .cash-notes {
+  color: var(--muted);
+}
+
+.theme-panel .hour-fill {
+  background: var(--grad);
+  border-radius: 8px 8px 3px 3px;
+}
+
+.theme-panel .hour-value {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.theme-panel .cash .top-list {
+  gap: 0;
+  margin: 0;
+}
+
+.theme-panel .cash .top-list li {
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+.theme-panel .cash .top-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.theme-panel .pill-paid {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.theme-panel .pill-warn {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.theme-panel .page-intro {
+  margin: -6px 0 18px;
+}
+
+.theme-panel .page-intro .hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-chip.on i,
+  .theme-panel .order-card,
+  .theme-panel .new-order-banner {
+    animation: none;
+  }
+}
+
+.theme-panel .cash-grid :is(.hour-chart, .top-list) {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding-inline: 0;
+}
+
+/* La altura fija del gráfico da a cada barra una altura definida (el % de .hour-fill funciona). */
+.theme-panel .hour-chart {
+  height: 12rem;
+  align-items: stretch;
+}
+
+.theme-panel .hour-fill {
+  max-height: calc(100% - 46px);
+}
+
+/* Total arriba y acciones a todo el ancho: en columnas estrechas los botones no se aprietan. */
+.theme-panel .order-card footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.theme-panel .order-card footer > span:first-child small:first-of-type {
+  margin-left: 4px;
+}
+
+.theme-panel .order-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.theme-panel .order-actions .btn {
+  flex: 1 1 0;
+}
+
+.theme-panel .order-actions .btn-primary {
+  flex-grow: 1.6;
+}
+
+@media (max-width: 900px) {
+  .theme-panel .board-col {
+    min-height: 0;
+  }
+}
+
+.theme-panel .order-actions .btn {
+  white-space: nowrap;
+  padding-inline: 12px;
+}
+
+.theme-panel .cash-grid {
+  align-items: start;
 }

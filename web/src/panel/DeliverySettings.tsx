@@ -180,9 +180,8 @@ export default function DeliverySettings({ slug }: { slug: string }) {
 
   return (
     <section className="settings">
-      <div className="menu-editor-head">
+      <div className="page-intro">
         <div>
-          <h2>Entrega y horarios</h2>
           <p className="hint">Cómo y cuándo te pueden pedir. Se aplica en la tienda al guardar.</p>
         </div>
       </div>

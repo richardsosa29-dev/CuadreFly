@@ -143,7 +143,16 @@ export default function TrackingPage() {
           </div>
         )}
 
-        <section className="card-section">
+        <section className="card-section track-card">
+          {!cancelled && (
+            <div className="track-head">
+              <small>{order.fulfillment === 'delivery' ? `Delivery a ${order.zone_name}` : 'Pick-up'} · {order.when_label}</small>
+              <strong>{steps(order.fulfillment)[rank]?.[1]}</strong>
+              <span className="track-bar" aria-hidden="true">
+                <span style={{ width: `${((rank + 1) / steps(order.fulfillment).length) * 100}%` }} />
+              </span>
+            </div>
+          )}
           {cancelled ? (
             <p className="notice notice-closed">Este pedido fue cancelado. Escribe al restaurante si tienes dudas.</p>
           ) : (
@@ -157,9 +166,11 @@ export default function TrackingPage() {
               ))}
             </ol>
           )}
-          <p className="hint">
-            {order.fulfillment === 'delivery' ? `Delivery a ${order.zone_name}` : 'Pick-up'} · {order.when_label}
-          </p>
+          {cancelled && (
+            <p className="hint">
+              {order.fulfillment === 'delivery' ? `Delivery a ${order.zone_name}` : 'Pick-up'} · {order.when_label}
+            </p>
+          )}
         </section>
 
         <section className="card-section">
