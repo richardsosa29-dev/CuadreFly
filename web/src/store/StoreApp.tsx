@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { useCart } from '../lib/cart'
 import { brandInk, onColor } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
+import { prefetchProducts, registerStoreWorker, useOnline, useStoreHead } from '../lib/pwa'
 import CartPage from './CartPage'
 import CheckoutPage from './CheckoutPage'
 import PaymentPage from './PaymentPage'
@@ -21,9 +22,27 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
     coupon: '',
   })
 
+  const online = useOnline()
+
   useEffect(() => {
     if (data) document.title = data.store.name
   }, [data])
+
+  useEffect(registerStoreWorker, [])
+  useStoreHead(slug, base, data?.store.name)
+
+  // Con el service worker activo, se guardan los platos para poder elegirlos sin señal.
+  const productIds = data?.categories.flatMap((c) => c.products.filter((p) => p.is_available).map((p) => p.id))
+  const idsKey = productIds?.join(',') ?? ''
+  useEffect(() => {
+    if (!idsKey) return
+    const ids = idsKey.split(',')
+    prefetchProducts(slug, ids)
+    const sw = navigator.serviceWorker
+    const onControl = () => prefetchProducts(slug, ids)
+    sw?.addEventListener('controllerchange', onControl)
+    return () => sw?.removeEventListener('controllerchange', onControl)
+  }, [slug, idsKey])
 
   if (error && !data) {
     return (
@@ -61,6 +80,11 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
   return (
     <StoreContext.Provider value={{ slug, base, data, reload, cart, prefs: effectivePrefs, setPrefs }}>
       <div className="store" style={style}>
+        {!online && (
+          <div className="offline-bar" role="status">
+            <strong>Sin conexión.</strong> Puedes ver el menú y armar tu carrito; para pedir necesitas internet.
+          </div>
+        )}
         <Routes>
           <Route index element={<StorePage />} />
           <Route path="carrito" element={<CartPage />} />

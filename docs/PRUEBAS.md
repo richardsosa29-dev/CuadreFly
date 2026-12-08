@@ -92,6 +92,17 @@ Usa «Salir» en el panel y entra con cada usuario:
 5. Apaga «Recibir pedidos» y guarda: la tienda dice que está cerrada.
 6. Con **caja** o **cocina**, esas pestañas no aparecen.
 
+### Tienda instalable y sin conexión
+Hazlo en **Chrome** (el navegador de Claude no permite instalar ni funcionar sin conexión).
+1. Abre `http://laesquina.localhost:5173` y espera unos segundos: la tienda guarda el menú y los platos en el teléfono.
+2. Arriba aparece la tarjeta «Ten Arepera La Esquina a un toque». Pulsa **Instalar**, o el ícono de instalar a la derecha de la barra de direcciones. Se abre en su propia ventana con el ícono de la tienda (su logo, o su inicial sobre su color).
+3. Agrega algo al carrito. Pulsa F12 → pestaña **Network** → cambia «No throttling» por **Offline**.
+4. Recarga la página: aparece la franja «Sin conexión», el menú se ve y el carrito sigue ahí. Abre un plato, elige opciones y agrégalo: también funciona.
+5. Ve a la entrega: el botón dice «Sin conexión · tu pedido te espera» y no deja enviar. Vuelve a **No throttling**: el botón se activa solo.
+6. «Ahora no» oculta la tarjeta para esa tienda. Para verla de nuevo: F12 → Application → Local storage → borra `cf.install.hidden.laesquina`.
+
+En un teléfono real, instalar y abrir sin señal necesita HTTPS: funcionará cuando la tienda se abra por el túnel de Cloudflare o en su dominio. Por la IP de la red local (`http://192.168…`) la tienda abre, pero el navegador no deja instalarla.
+
 ### Importar el menú
 En Menú, pulsa «Importar desde Excel» y descarga la plantilla. Llénala en Excel y súbela. Revisa la vista previa y aplica.
 

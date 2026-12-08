@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
 import { usd } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
+import { useOnline } from '../lib/pwa'
 import { PageHeader, Totals } from './CartPage'
 import { useStore, type SavedCustomer } from './StoreContext'
 import { draftItems, useQuote } from './useQuote'
@@ -31,6 +32,7 @@ export default function CheckoutPage() {
   const [cedula, setCedula] = useState(saved?.cedula ?? '')
   const [remember, setRemember] = useState(true)
   const [payment, setPayment] = useState<PaymentMethod>(store.online_payment ? 'online' : 'pago_movil')
+  const connected = useOnline()
   const online = payment === 'online'
   const [notes, setNotes] = useState('')
 
@@ -77,6 +79,10 @@ export default function CheckoutPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setSubmitError(null)
+    if (!connected) {
+      setSubmitError('Sin conexión. Tu pedido sigue aquí: envíalo cuando vuelva la señal.')
+      return
+    }
     if (zoneMissing || addressMissing || slotMissing) {
       setSubmitError(
         zoneMissing ? 'Elige tu zona.' : addressMissing ? 'Escribe tu dirección.' : 'Elige la hora de entrega.',
@@ -339,10 +345,12 @@ export default function CheckoutPage() {
         )}
 
         <div className="bottom-action">
-          <button className={`btn big ${online ? 'btn-brand' : 'btn-wa'}`} disabled={submitting}>
+          <button className={`btn big ${online ? 'btn-brand' : 'btn-wa'}`} disabled={submitting || !connected}>
             {submitting
               ? 'Enviando…'
-              : `${online ? 'Ir a pagar' : 'Enviar pedido por WhatsApp'} · ${usd(quote?.total_usd_cents ?? cart.totalUsdCents)}`}
+              : !connected
+                ? 'Sin conexión · tu pedido te espera'
+                : `${online ? 'Ir a pagar' : 'Enviar pedido por WhatsApp'} · ${usd(quote?.total_usd_cents ?? cart.totalUsdCents)}`}
           </button>
         </div>
       </form>

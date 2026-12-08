@@ -12,6 +12,7 @@ from .routers import (
     menu_import,
     panel,
     public,
+    pwa,
     r4_webhooks,
     store_settings,
 )
@@ -19,6 +20,7 @@ from .routers import (
 app = FastAPI(title="CuadreFly API", version="0.1.0")
 
 app.include_router(public.router)
+app.include_router(pwa.router)
 app.include_router(checkout.router)
 app.include_router(auth.router)
 app.include_router(panel.router)
