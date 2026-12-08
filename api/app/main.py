@@ -6,6 +6,7 @@ from .media import URL_PREFIX, media_root
 from .routers import (
     admin,
     auth,
+    catalog,
     checkout,
     dev_sim,
     live,
@@ -22,6 +23,7 @@ app = FastAPI(title="CuadreFly API", version="0.1.0")
 app.include_router(public.router)
 app.include_router(pwa.router)
 app.include_router(checkout.router)
+app.include_router(catalog.router)
 app.include_router(auth.router)
 app.include_router(panel.router)
 app.include_router(menu_import.router)

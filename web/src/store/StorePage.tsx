@@ -45,6 +45,22 @@ export default function StorePage() {
             BCV {rate(data.rate.value)}
           </span>
         }
+        meta={
+          <>
+            <span className={`hero-pill ${store.is_open ? 'open' : 'closed'}`}>
+              <i aria-hidden="true" />
+              {store.is_open ? 'Abierto' : 'Cerrado'}
+            </span>
+            {etas.length > 0 && store.delivery_enabled && (
+              <span className="hero-pill">
+                {Math.min(...etas)}–{Math.max(...etas)} min
+              </span>
+            )}
+            {store.delivery_enabled && store.zones.length > 0 && (
+              <span className="hero-pill">Delivery desde {usd(minFee)}</span>
+            )}
+          </>
+        }
       />
 
       <main className="store-body">
@@ -83,6 +99,10 @@ export default function StorePage() {
         </p>
 
         <label className="search">
+          <svg className="search-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="m20 20-4.2-4.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
           <span className="visually-hidden">Buscar en el menú</span>
           <input
             type="search"
@@ -147,7 +167,14 @@ export default function StorePage() {
                         ))}
                       </span>
                     </div>
-                    <ProductThumb product={p} />
+                    <span className="thumb-wrap">
+                      <ProductThumb product={p} />
+                      {p.is_available && (
+                        <span className="add-badge" aria-hidden="true">
+                          +
+                        </span>
+                      )}
+                    </span>
                   </button>
                 </li>
               ))}

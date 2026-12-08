@@ -10,6 +10,7 @@ import PaymentPage from './PaymentPage'
 import { StoreContext, type CheckoutPrefs } from './StoreContext'
 import StorePage from './StorePage'
 import TrackingPage from './TrackingPage'
+import './store-theme.css'
 import { useStorefront } from './useStorefront'
 
 export default function StoreApp({ slug, base }: { slug: string; base: string }) {

@@ -103,6 +103,20 @@ Hazlo en **Chrome** (el navegador de Claude no permite instalar ni funcionar sin
 
 En un teléfono real, instalar y abrir sin señal necesita HTTPS: funcionará cuando la tienda se abra por el túnel de Cloudflare o en su dominio. Por la IP de la red local (`http://192.168…`) la tienda abre, pero el navegador no deja instalarla.
 
+### Panel nuevo e Inicio
+1. Entra como **dueno@laesquina.test**. Llegas a **Inicio**: portada con el estado de la tienda, ventas y pedidos de hoy, «Pon tu tienda a punto» con los pasos que faltan y lo más pedido.
+2. La barra lateral oscura lleva a cada sección. En el teléfono se vuelve una franja arriba con pestañas que se deslizan.
+3. Pedidos ahora está en `/panel/laesquina/pedidos`. Caja y cocina entran directo ahí.
+
+### Editar el menú
+1. Abre **Menú**. A la izquierda están las categorías; las flechas cambian su orden en la tienda.
+2. Escribe «Postres» en «Nueva categoría» y pulsa +. Cámbiale el nombre tocando el título; el interruptor la oculta de la tienda.
+3. Pulsa **Nuevo plato**: nombre, descripción, precio (se ve cuánto es en Bs), costo opcional con su margen, etiquetas y foto.
+4. En **Opciones** agrega un grupo, por ejemplo «Tamaño», márcalo como obligatorio y agrega «Porción» y «Entero +$15». Pulsa **Crear plato**.
+5. Abre la tienda: el plato aparece con su foto y sus opciones. Vuelve, ábrelo y cambia el precio: la tienda lo muestra al recargar.
+6. Una categoría con platos no se puede borrar; primero mueve o borra sus platos.
+7. Con **caja** o **cocina**, Menú solo deja marcar platos como agotados.
+
 ### Importar el menú
 En Menú, pulsa «Importar desde Excel» y descarga la plantilla. Llénala en Excel y súbela. Revisa la vista previa y aplica.
 

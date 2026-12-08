@@ -1,22 +1,54 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
-import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, session } from '../lib/api'
+import { onColor } from '../lib/format'
 import type { Me } from '../lib/types'
 import CashPanel from './CashPanel'
 import ChangePassword from './ChangePassword'
+import Home from './Home'
+import {
+  IconCash,
+  IconDelivery,
+  IconExternal,
+  IconHome,
+  IconLogout,
+  IconMenu,
+  IconOrders,
+  IconPayments,
+  IconStore,
+} from './icons'
+import MenuEditor from './MenuEditor'
+import OrdersBoard from './OrdersBoard'
 import PanelHeader from './PanelHeader'
+import PaymentsPanel from './PaymentsPanel'
 import { canSeePayments, isManager, type Role } from './roles'
+import './panel.css'
 
 // Solo el superadmin descarga el código de la pantalla de tiendas.
 const AdminTenants = lazy(() => import('../admin/AdminTenants'))
-// Los ajustes de la tienda solo los abre el dueño o el gerente: se cargan aparte.
+// Lo que solo abre el dueño o el gerente se carga aparte.
 const StoreSettings = lazy(() => import('./StoreSettings'))
 const DeliverySettings = lazy(() => import('./DeliverySettings'))
-import MenuEditor from './MenuEditor'
-import OrdersBoard from './OrdersBoard'
-import PaymentsPanel from './PaymentsPanel'
+const MenuStudio = lazy(() => import('./MenuStudio'))
+
+const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Dueño',
+  manager: 'Gerente',
+  cashier: 'Caja',
+  kitchen: 'Cocina',
+  superadmin: 'Soporte CuadreFly',
+}
+
+/** El panel usa su propia paleta (tinta y degradado); la tienda conserva la suya. */
+function usePanelTheme() {
+  useEffect(() => {
+    document.body.classList.add('theme-panel')
+    return () => document.body.classList.remove('theme-panel')
+  }, [])
+}
 
 export default function PanelApp() {
+  usePanelTheme()
   const [me, setMe] = useState<Me | null>(null)
   const [checking, setChecking] = useState(Boolean(session.token))
 
@@ -58,6 +90,24 @@ export default function PanelApp() {
   )
 }
 
+export function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#ff6b2c" />
+            <stop offset="0.55" stopColor="#ff2e63" />
+            <stop offset="1" stopColor="#9b2cf5" />
+          </linearGradient>
+        </defs>
+        <rect width="32" height="32" rx="9" fill="url(#bm)" />
+        <path d="M9 17.5c3-1 5.5-3.6 7-8 1.5 4.4 4 7 7 8-3 .6-5.4 2.4-7 5.5-1.6-3.1-4-4.9-7-5.5Z" fill="#fff" />
+      </svg>
+    </span>
+  )
+}
+
 function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -84,9 +134,30 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
 
   return (
     <main className="login">
+      <section className="login-art" aria-hidden="true">
+        <div className="login-orb one" />
+        <div className="login-orb two" />
+        <div className="login-art-text">
+          <p className="login-kicker">Hecho para restaurantes en Venezuela</p>
+          <h2>
+            Tu tienda online,
+            <br />
+            <span className="grad-text">cuadrada sola.</span>
+          </h2>
+          <ul>
+            <li>Pedidos por delivery y pick-up en tiempo real</li>
+            <li>Pago Móvil que se confirma solo</li>
+            <li>Caja del día en $ y en Bs</li>
+          </ul>
+        </div>
+      </section>
       <form className="login-card" onSubmit={submit}>
-        <p className="brand-word">CuadreFly</p>
+        <div className="login-brand">
+          <BrandMark />
+          <span>CuadreFly</span>
+        </div>
         <h1>Entra a tu panel</h1>
+        <p className="login-sub">Usa el correo y la contraseña de tu restaurante.</p>
         <label>
           Correo
           <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -106,7 +177,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
             {error}
           </p>
         )}
-        <button className="btn btn-primary" disabled={busy}>
+        <button className="btn btn-primary big" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
       </form>
@@ -124,9 +195,15 @@ function StoreChooser({ me, onLogout }: { me: Me; onLogout: () => void }) {
       <ul className="store-choices">
         {me.stores.map((s) => (
           <li key={s.slug}>
-            <a href={`/panel/${s.slug}`} style={{ borderLeftColor: s.brand_color }}>
-              {s.name}
-            </a>
+            <Link to={`/panel/${s.slug}`}>
+              <span className="store-avatar" style={{ background: s.brand_color, color: onColor(s.brand_color) }}>
+                {s.name.charAt(0)}
+              </span>
+              <span>
+                <strong>{s.name}</strong>
+                <small>{ROLE_LABELS[s.role as Role] ?? s.role}</small>
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -134,70 +211,126 @@ function StoreChooser({ me, onLogout }: { me: Me; onLogout: () => void }) {
   )
 }
 
+type NavItem = { to: string; label: string; icon: ReactNode; show: boolean; end?: boolean }
+
+const TITLES: Record<string, string> = {
+  '': 'Inicio',
+  pedidos: 'Pedidos',
+  caja: 'Caja',
+  pagos: 'Pagos',
+  menu: 'Menú',
+  'mi-tienda': 'Mi tienda',
+  entrega: 'Entrega y horarios',
+}
+
 function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const store = me.stores.find((s) => s.slug === slug)
-  const title = store?.name ?? (me.is_superadmin ? `${slug} (soporte)` : slug)
+  const name = store?.name ?? (me.is_superadmin ? `${slug} (soporte)` : slug)
   // El superadmin entra a cualquier tienda como soporte; el resto, con el puesto que tiene en ella.
   const role: Role = me.is_superadmin ? 'superadmin' : ((store?.role as Role | undefined) ?? 'kitchen')
+  const manager = isManager(role)
+  const brand = store?.brand_color ?? '#ff2e63'
+  const base = `/panel/${slug}`
+  const section = location.pathname.slice(base.length).split('/').filter(Boolean)[0] ?? ''
+
+  const nav: NavItem[] = [
+    { to: base, label: 'Inicio', icon: <IconHome />, show: manager, end: true },
+    { to: `${base}/pedidos`, label: 'Pedidos', icon: <IconOrders />, show: true },
+    { to: `${base}/caja`, label: 'Caja', icon: <IconCash />, show: manager },
+    { to: `${base}/pagos`, label: 'Pagos', icon: <IconPayments />, show: canSeePayments(role) },
+    { to: `${base}/menu`, label: 'Menú', icon: <IconMenu />, show: true },
+    { to: `${base}/mi-tienda`, label: 'Mi tienda', icon: <IconStore />, show: manager },
+    { to: `${base}/entrega`, label: 'Entrega', icon: <IconDelivery />, show: manager },
+  ]
+
+  const exit = () => {
+    onLogout()
+    navigate('/panel')
+  }
+  const lazyPage = (el: ReactNode) => <Suspense fallback={<div className="skeleton-row tall" aria-busy="true" />}>{el}</Suspense>
+  const toOrders = <Navigate to={`${base}/pedidos`} replace />
 
   return (
-    <main className="panel-shell">
-      <PanelHeader
-        title={title}
-        me={me}
-        onLogout={() => {
-          onLogout()
-          navigate('/panel')
-        }}
-      />
-      <nav className="panel-tabs" aria-label="Secciones del panel">
-        <NavLink end to={`/panel/${slug}`}>
-          Pedidos
-        </NavLink>
-        {isManager(role) && <NavLink to={`/panel/${slug}/caja`}>Caja</NavLink>}
-        {canSeePayments(role) && <NavLink to={`/panel/${slug}/pagos`}>Pagos</NavLink>}
-        <NavLink to={`/panel/${slug}/menu`}>Menú</NavLink>
-        {isManager(role) && <NavLink to={`/panel/${slug}/mi-tienda`}>Mi tienda</NavLink>}
-        {isManager(role) && <NavLink to={`/panel/${slug}/entrega`}>Entrega</NavLink>}
-      </nav>
-      <Routes>
-        <Route index element={<OrdersBoard slug={slug} role={role} />} />
-        <Route
-          path="caja"
-          element={isManager(role) ? <CashPanel slug={slug} /> : <Navigate to={`/panel/${slug}`} replace />}
-        />
-        <Route
-          path="pagos"
-          element={canSeePayments(role) ? <PaymentsPanel slug={slug} /> : <Navigate to={`/panel/${slug}`} replace />}
-        />
-        <Route path="menu" element={<MenuEditor slug={slug} role={role} />} />
-        <Route
-          path="mi-tienda"
-          element={
-            isManager(role) ? (
-              <Suspense fallback={<div className="skeleton-row tall" aria-busy="true" />}>
-                <StoreSettings slug={slug} />
-              </Suspense>
-            ) : (
-              <Navigate to={`/panel/${slug}`} replace />
-            )
-          }
-        />
-        <Route
-          path="entrega"
-          element={
-            isManager(role) ? (
-              <Suspense fallback={<div className="skeleton-row tall" aria-busy="true" />}>
-                <DeliverySettings slug={slug} />
-              </Suspense>
-            ) : (
-              <Navigate to={`/panel/${slug}`} replace />
-            )
-          }
-        />
-      </Routes>
-    </main>
+    <div className="cf-panel">
+      <aside className="side">
+        <div className="side-brand">
+          <BrandMark />
+          <span>CuadreFly</span>
+        </div>
+
+        <div className="side-store">
+          <span className="store-avatar" style={{ background: brand, color: onColor(brand) } as CSSProperties}>
+            {name.charAt(0)}
+          </span>
+          <span className="side-store-text">
+            <strong>{name}</strong>
+            <small>{ROLE_LABELS[role]}</small>
+          </span>
+        </div>
+
+        <nav className="side-nav" aria-label="Secciones del panel">
+          {nav
+            .filter((n) => n.show)
+            .map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.end}>
+                {n.icon}
+                <span>{n.label}</span>
+              </NavLink>
+            ))}
+        </nav>
+
+        <div className="side-foot">
+          <a className="side-link" href={`/t/${slug}`} target="_blank" rel="noreferrer">
+            <IconExternal />
+            <span>Ver mi tienda</span>
+          </a>
+          {me.is_superadmin && (
+            <Link className="side-link" to="/panel/admin">
+              <IconStore />
+              <span>Todas las tiendas</span>
+            </Link>
+          )}
+          <div className="side-user">
+            <span className="user-avatar" aria-hidden="true">
+              {me.full_name.charAt(0)}
+            </span>
+            <span className="side-user-text">
+              <strong>{me.full_name}</strong>
+              <small>{me.email}</small>
+            </span>
+            <button className="icon-btn" onClick={exit} aria-label="Salir" title="Salir">
+              <IconLogout />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <h1>{TITLES[section] ?? name}</h1>
+          <a className="btn btn-outline small" href={`/t/${slug}`} target="_blank" rel="noreferrer">
+            <IconExternal size={16} /> Ver tienda
+          </a>
+        </header>
+        <div className="content" key={section}>
+          <Routes>
+            <Route index element={manager ? <Home slug={slug} firstName={me.full_name.split(' ')[0]} /> : toOrders} />
+            <Route path="pedidos" element={<OrdersBoard slug={slug} role={role} />} />
+            <Route path="caja" element={manager ? <CashPanel slug={slug} /> : toOrders} />
+            <Route path="pagos" element={canSeePayments(role) ? <PaymentsPanel slug={slug} /> : toOrders} />
+            <Route
+              path="menu"
+              element={manager ? lazyPage(<MenuStudio slug={slug} />) : <MenuEditor slug={slug} role={role} />}
+            />
+            <Route path="mi-tienda" element={manager ? lazyPage(<StoreSettings slug={slug} />) : toOrders} />
+            <Route path="entrega" element={manager ? lazyPage(<DeliverySettings slug={slug} />) : toOrders} />
+            <Route path="*" element={<Navigate to={base} replace />} />
+          </Routes>
+        </div>
+      </div>
+    </div>
   )
 }

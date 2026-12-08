@@ -3,7 +3,7 @@ import { api, ApiError } from '../lib/api'
 import { bs, rate, usd } from '../lib/format'
 import { useLiveEvents } from './useLiveEvents'
 
-type CashSummary = {
+export type CashSummary = {
   day: string
   rate: string | null
   orders: number
@@ -34,7 +34,7 @@ type CashSummary = {
 
 const dayFmt = new Intl.DateTimeFormat('es-VE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 
-function todayCaracas(): string {
+export function todayCaracas(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' }).format(new Date())
 }
 

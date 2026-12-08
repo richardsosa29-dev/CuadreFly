@@ -1,4 +1,4 @@
-"""Logo y portada de la tienda.
+"""Logo, portada y fotos de los platos.
 
 Toda imagen que se sube se abre con Pillow y se vuelve a codificar como WebP: así se descarta lo que
 no sea una imagen de verdad, se quitan los metadatos (GPS de la foto, por ejemplo) y se guarda en
@@ -17,13 +17,14 @@ from PIL import Image, ImageOps
 
 from .config import settings
 
-Kind = Literal["logo", "cover"]
+Kind = Literal["logo", "cover"]  # imágenes de la identidad de la tienda
+ImageKind = Literal["logo", "cover", "product"]
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 # 40 MP ya es enorme para un logo; más que eso puede ser una «bomba» de descompresión.
 Image.MAX_IMAGE_PIXELS = 40_000_000
 ACCEPTED_FORMATS = {"JPEG", "PNG", "WEBP"}
-SIZES: dict[str, tuple[int, int]] = {"logo": (512, 512), "cover": (1600, 640)}
+SIZES: dict[str, tuple[int, int]] = {"logo": (512, 512), "cover": (1600, 640), "product": (800, 800)}
 URL_PREFIX = "/api/media"
 
 
@@ -33,7 +34,7 @@ def media_root() -> Path:
     return root
 
 
-def _process(data: bytes, kind: Kind) -> bytes:
+def _process(data: bytes, kind: ImageKind) -> bytes:
     try:
         probe = Image.open(BytesIO(data))
         if probe.format not in ACCEPTED_FORMATS:
@@ -55,7 +56,7 @@ def _process(data: bytes, kind: Kind) -> bytes:
     return out.getvalue()
 
 
-async def save_image(tenant_id: uuid.UUID, kind: Kind, file: UploadFile) -> str:
+async def save_image(tenant_id: uuid.UUID, kind: ImageKind, file: UploadFile) -> str:
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(
