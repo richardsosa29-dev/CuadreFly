@@ -95,7 +95,27 @@ export type TenantRow = {
   products: number
   orders: number
   owners: string[]
+  custom_domain: string | null
+  domain_status: DomainStatus | null
 }
+
+// --- Dominio propio -------------------------------------------------------------
+
+export type DomainStatus = 'pending' | 'active' | 'rejected'
+
+export type DomainInfo = {
+  domain: string | null
+  status: DomainStatus | null
+  note: string | null
+  dns_ok: boolean | null
+  checked_at: string | null
+  approved_at: string | null
+  target: string
+  default_url: string
+  check_message: string | null
+}
+
+export type DomainRow = DomainInfo & { slug: string; name: string; tenant_status: TenantStatus }
 
 export type TenantCreate = {
   name: string

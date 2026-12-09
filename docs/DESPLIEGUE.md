@@ -25,7 +25,7 @@ Archivos: `docker-compose.prod.yml`, `.env.prod.example`, `web/Dockerfile`, `web
 4. Cloudflare crea solo el registro DNS del dominio raíz. Para el comodín, en DNS agrega a mano un `CNAME` con nombre `*` y destino `<id-del-túnel>.cfargotunnel.com`, con la nube naranja (proxied). El id está en la lista de túneles.
 5. En SSL/TLS deja el modo **Full** y activa **Always Use HTTPS**.
 
-El panel queda en `https://cuadrefly.app/panel` y cada tienda en `https://<slug>.cuadrefly.app` (también en `https://cuadrefly.app/t/<slug>`).
+El panel queda en `https://cuadrefly.app/panel` y cada tienda en `https://<slug>.cuadrefly.app` (también en `https://cuadrefly.app/t/<slug>`). Para que una tienda use su propio dominio, ver el paso 9.
 
 ## 3. Primer arranque
 
@@ -115,6 +115,57 @@ cf up -d
 - `curl -s http://127.0.0.1:8080/api/health` desde el servidor.
 - `https://cuadrefly.app/panel` abre el ingreso; `https://cuadrefly.app/api/docs` da 404 (la documentación de la API solo existe en desarrollo).
 - `cf logs backup` muestra «copia lista» del día.
+
+## 9. Dominio propio de cada tienda (Cloudflare for SaaS)
+
+Una tienda puede abrir también en un dominio suyo, por ejemplo `pedidos.mirestaurante.com`, además de `<slug>.cuadrefly.app`. El HTTPS de esos dominios lo pone **Cloudflare for SaaS** (Custom Hostnames) en la zona `cuadrefly.app`, y el tráfico entra por el mismo túnel.
+
+```
+cliente ─HTTPS─> pedidos.mirestaurante.com ─CNAME─> tiendas.cuadrefly.app (Cloudflare for SaaS)
+        ─> regla de origen (Host = tiendas.cuadrefly.app) ─> túnel ─> web ─> /api/public/domains/resolve
+```
+
+La web pregunta a la API de qué tienda es el host (`GET /api/public/domains/resolve?host=…`). Solo responden los dominios **aprobados** en el superadmin, y lo hace con el nombre que el navegador ve, así que el Host que llega al servidor da igual.
+
+### Una sola vez
+
+1. **Destino del CNAME.** En el túnel (Zero Trust → Networks → Tunnels → `cuadrefly` → Public hostnames) agrega `tiendas.cuadrefly.app` → `HTTP` · `web:80`. Cloudflare crea su registro DNS. «tiendas» está reservado: ninguna tienda puede usar ese slug. Si eliges otro nombre, ponlo en `CUSTOM_DOMAIN_TARGET` en `.env.prod`.
+2. **Activar Custom Hostnames.** En la zona `cuadrefly.app` → SSL/TLS → **Custom Hostnames** → Enable. Cloudflare puede pedir un método de pago aunque los primeros 100 dominios sean gratis; revisa el precio vigente en ese momento.
+3. **Fallback origin:** en la misma pantalla pon `tiendas.cuadrefly.app` y espera a que diga **Active**.
+4. **Que el túnel acepte esos dominios.** Las reglas del túnel se eligen por el Host, y `pedidos.mirestaurante.com` no está en ninguna, así que sin este paso el túnel responde 404. Hay dos formas:
+   - **Regla de origen (recomendada).** Zona `cuadrefly.app` → Rules → **Origin Rules** → Create rule. Cuando: *Custom filter expression*
+     `(not http.host contains "cuadrefly.app")` → Host Header: **Rewrite to** `tiendas.cuadrefly.app`. Así el túnel lo ve como `tiendas.cuadrefly.app` y lo manda a `web:80`.
+   - **Túnel con archivo de configuración** (si alguna vez se pasa a un túnel gestionado localmente): la última regla del `config.yml` sin `hostname`, `service: http://web:80`, en vez de `http_status:404`.
+
+   Confirma en el panel de Cloudflare que la regla de origen está disponible en tu plan; si no, usa la segunda forma.
+
+### Por cada tienda que pide su dominio
+
+1. El dueño lo escribe en **Panel → Mi tienda → Dominio propio**. Ahí ve el registro que tiene que crear en su proveedor:
+   `CNAME` · `pedidos` → `tiendas.cuadrefly.app`. Si su DNS también está en Cloudflare, el registro puede ir en gris (solo DNS) o en naranja.
+2. En **/panel/admin** aparece en «Dominios propios» como *Esperando aprobación*. «Comprobar DNS» revisa que el dominio llegue a las mismas IP que `tiendas.cuadrefly.app` (si el dueño lo tiene en naranja en su propia cuenta de Cloudflare, puede decir que no apunta aunque funcione: fíjate en el paso 3).
+3. En Cloudflare → Custom Hostnames → **Add Custom Hostname**: el dominio exacto (`pedidos.mirestaurante.com`), validación del certificado **HTTP**, TLS mínimo 1.2. Con el CNAME ya creado, en unos minutos *Hostname status* y *Certificate status* quedan en **Active**. Si el CNAME aún no existe, Cloudflare muestra un registro TXT que el dueño puede crear para validar antes.
+4. Abre `https://pedidos.mirestaurante.com` (debe salir «Esta tienda todavía no está lista», servida por CuadreFly y con candado) y luego **Aprobar** en el superadmin. Desde ese momento abre la tienda. La respuesta de la API se guarda 5 minutos en el navegador.
+
+Para quitar un dominio: «Desactivar» en el superadmin (o el dueño lo quita en su panel) y bórralo de Custom Hostnames en Cloudflare.
+
+Las llamadas a la API de Cloudflare para dar de alta los Custom Hostnames **no están automatizadas**: hoy es un paso a mano. Si se automatiza, hará falta un token con permiso *SSL and Certificates: Edit* sobre la zona; decídelo antes de hacerlo.
+
+### Lo que hay que saber
+
+- Cada dominio es un sitio aparte para el navegador: la tienda instalada en el teléfono, el carrito y la sesión del panel de `pedidos.mirestaurante.com` no son los mismos que los de `laesquina.cuadrefly.app`. El manifest usa `start_url` y `scope` `/`, y el service worker (`/sw.js`) se registra en el propio dominio; la tienda instalada abre sin señal porque recuerda de qué tienda es el dominio.
+- Un dominio sin aprobar que apunte al túnel muestra «Esta tienda todavía no está lista», nunca otra tienda.
+- Si la tienda se suspende, su dominio deja de resolver junto con su subdominio.
+
+### Probarlo en la laptop
+
+En desarrollo se aceptan dominios `*.localhost` de tres partes o más (el navegador los manda a 127.0.0.1 sin tocar el archivo hosts):
+
+1. Entra al panel como dueño de La Esquina → Mi tienda → Dominio propio → `pedidos.laesquina.localhost`.
+2. Entra como superadmin → /panel/admin → Dominios propios → Aprobar.
+3. Abre `http://pedidos.laesquina.localhost:5173/`.
+
+Con el archivo hosts también sirve cualquier dominio de prueba (`127.0.0.1 tienda.test`): escríbelo en el panel, apruébalo y abre `http://tienda.test:5173/`.
 
 ## Pendiente antes de abrir a clientes
 

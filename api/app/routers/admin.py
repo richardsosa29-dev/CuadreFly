@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/admin", tags=["superadmin"])
 
 SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$")
 # Nombres que chocan con rutas o subdominios de la plataforma.
-RESERVED_SLUGS = {"www", "api", "app", "admin", "panel", "banco", "t", "static", "assets", "soporte", "mail"}
+RESERVED_SLUGS = {"www", "api", "app", "admin", "panel", "banco", "t", "static", "assets", "soporte", "mail", "tiendas"}
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
@@ -45,6 +45,8 @@ class TenantRow(BaseModel):
     products: int
     orders: int
     owners: list[str]
+    custom_domain: str | None = None
+    domain_status: str | None = None
 
 
 class TenantCreate(BaseModel):
@@ -272,4 +274,6 @@ def _build(t: Tenant, products: int, orders: int, owners: list[str]) -> TenantRo
         products=products,
         orders=orders,
         owners=owners,
+        custom_domain=t.custom_domain,
+        domain_status=t.domain_status,
     )

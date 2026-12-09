@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
 import type { Me, TenantRow, TenantStatus } from '../lib/types'
 import PanelHeader from '../panel/PanelHeader'
+import AdminDomains from './AdminDomains'
 import CreateTenantForm from './CreateTenantForm'
 
 const STATUS_LABELS: Record<TenantStatus, string> = {
@@ -102,6 +103,17 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
             />
           )}
 
+          <AdminDomains
+            onChange={(d) =>
+              setRows(
+                (prev) =>
+                  prev?.map((r) =>
+                    r.slug === d.slug ? { ...r, custom_domain: d.domain, domain_status: d.status } : r,
+                  ) ?? null,
+              )
+            }
+          />
+
           <div className="table-wrap" role="region" aria-label="Tiendas" tabIndex={0}>
             <table className="data-table admin-table">
               <thead>
@@ -130,6 +142,7 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
                       <small className="tenant-sub">
                         {r.slug}
                         {r.city ? ` · ${r.city}` : ''}
+                        {r.custom_domain && r.domain_status === 'active' ? ` · ${r.custom_domain}` : ''}
                       </small>
                     </td>
                     <td data-label="Dueño">{r.owners.join(', ') || '—'}</td>

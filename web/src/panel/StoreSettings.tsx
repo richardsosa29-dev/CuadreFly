@@ -3,6 +3,7 @@ import './settings.css'
 import { api, ApiError } from '../lib/api'
 import { brandInk, contrast, onColor } from '../lib/format'
 import StoreHero from '../store/StoreHero'
+import DomainSettings from './DomainSettings'
 
 type Identity = {
   slug: string
@@ -258,6 +259,10 @@ export default function StoreSettings({ slug }: { slug: string }) {
             </div>
           </div>
         </aside>
+      </div>
+
+      <div className="settings-form wide">
+        <DomainSettings slug={slug} />
       </div>
     </section>
   )

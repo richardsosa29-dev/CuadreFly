@@ -40,7 +40,8 @@ self.addEventListener('fetch', (event) => {
       event.respondWith(cacheFirst(req))
       return
     }
-    if (isStoreApi(url.pathname) || url.pathname.startsWith('/api/media/')) {
+    // En un dominio propio, la tienda pregunta primero de quién es el dominio: también tiene que abrir sin red.
+    if (isStoreApi(url.pathname) || url.pathname.startsWith('/api/media/') || url.pathname === '/api/public/domains/resolve') {
       event.respondWith(networkFirst(req))
       return
     }

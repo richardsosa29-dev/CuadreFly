@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     # Solo es seguro si la API no se puede alcanzar sin pasar por ese proxy.
     trusted_ip_header: str | None = None
 
+    # Dominio raíz de las tiendas (<slug>.ROOT_DOMAIN); el mismo valor que VITE_ROOT_DOMAIN en la web.
+    root_domain: str = "cuadrefly.app"
+    # Destino del CNAME de los dominios propios (el «fallback origin» de Cloudflare for SaaS).
+    # Vacío: tiendas.<root_domain>.
+    custom_domain_target: str | None = None
+
     # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
     login_tries_per_email: int = 5
     login_tries_per_ip: int = 30
@@ -54,6 +60,10 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.app_env == "development"
+
+    @property
+    def domain_target(self) -> str:
+        return (self.custom_domain_target or f"tiendas.{self.root_domain}").lower().rstrip(".")
 
     @model_validator(mode="after")
     def _safe_outside_dev(self) -> "Settings":

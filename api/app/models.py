@@ -97,6 +97,16 @@ class Tenant(Timestamps, Base):
 
     next_order_number: Mapped[int] = mapped_column(Integer, default=1)
 
+    # Dominio propio (pedidos.mirestaurante.com), además de <slug>.<dominio raíz>. Ver app/domains.py.
+    custom_domain: Mapped[str | None] = mapped_column(String(253), unique=True)
+    # pending (pedido por el dueño) | active (aprobado: abre la tienda) | rejected
+    domain_status: Mapped[str | None] = mapped_column(String(20))
+    domain_note: Mapped[str | None] = mapped_column(String(200))  # por qué se rechazó
+    # Última comprobación del CNAME: None si nunca se comprobó.
+    domain_dns_ok: Mapped[bool | None] = mapped_column(Boolean)
+    domain_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    domain_approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
 
 class User(Timestamps, Base):
     __tablename__ = "users"

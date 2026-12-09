@@ -442,3 +442,91 @@
     transition: none;
   }
 }
+
+/* --- Dominio propio ------------------------------------------------------ */
+
+.domain-settings {
+  margin-top: 16px;
+}
+
+.domain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.domain-form,
+.domain-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.domain-steps {
+  padding-left: 1.25rem;
+}
+
+.domain-steps li {
+  line-height: 1.5;
+}
+
+.domain-actions,
+.domain-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.domain-check {
+  margin-top: 6px;
+}
+
+.dns-record {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.dns-record > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.dns-record dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.dns-record dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dns-record code {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.copy-btn {
+  padding-block: 2px;
+}
+
+.domain-settings .settings-status {
+  flex: none;
+}
+
+.domain-settings .settings-status:empty {
+  display: none;
+}

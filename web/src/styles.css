@@ -2674,3 +2674,70 @@ body {
     content: none;
   }
 }
+
+/* Dominio propio: el instante en que se pregunta de qué tienda es el host. */
+.host-loading {
+  min-height: 100dvh;
+}
+
+/* Superadmin · dominios propios */
+.admin-domains {
+  margin-bottom: 16px;
+}
+
+.admin-domains h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-domain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-domain-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.admin-domain-list li:first-child {
+  border-top: 0;
+}
+
+.admin-domain-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-domain-name {
+  overflow-wrap: anywhere;
+}
+
+.admin-domain-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-domain-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-domain-list li > [role='status'] {
+  flex-basis: 100%;
+}
