@@ -124,37 +124,11 @@ body:has(.store) {
   gap: 8px;
 }
 
-.hero-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.16);
-  border: 1px solid rgb(255 255 255 / 0.26);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  backdrop-filter: blur(8px);
-}
-
 /* Sobre colores claros el texto es oscuro: el vidrio se oscurece en vez de aclararse. */
 .store-hero:not(.has-cover) .hero-pill,
 .store-hero:not(.has-cover) .rate-chip {
   background: color-mix(in srgb, var(--on-brand) 14%, transparent);
   border-color: color-mix(in srgb, var(--on-brand) 24%, transparent);
-}
-
-.hero-pill i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fca5a5;
-}
-
-.hero-pill.open i {
-  background: #4ade80;
-  animation: hero-live 2s ease-out infinite;
 }
 
 @keyframes hero-live {
@@ -185,10 +159,6 @@ body:has(.store) {
 
 .store .segmented button.active {
   color: var(--text);
-}
-
-.store .fulfillment-info {
-  color: var(--muted);
 }
 
 .store .search {
@@ -271,20 +241,7 @@ body:has(.store) {
   padding-bottom: 12px;
 }
 
-/* --- Platos -------------------------------------------------------------- */
-
-.store .product-list {
-  gap: 12px;
-}
-
-.store .product-row {
-  align-items: center;
-  gap: 14px;
-  padding: 14px;
-  border: 0;
-  border-radius: 22px;
-  box-shadow: var(--shadow-card);
-}
+/* --- Platos (carrito y seguimiento; el menú está en store-front.css) ----- */
 
 .store .product-name {
   font-size: 1rem;
@@ -294,11 +251,6 @@ body:has(.store) {
 .store .price-usd {
   font: 800 1.0625rem var(--font-display);
   letter-spacing: -0.01em;
-}
-
-.thumb-wrap {
-  position: relative;
-  flex: none;
 }
 
 .store .thumb {
@@ -313,35 +265,6 @@ body:has(.store) {
     linear-gradient(140deg, color-mix(in srgb, var(--brand) 16%, #fff), color-mix(in srgb, var(--brand) 34%, #fff));
 }
 
-.add-badge {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 3px solid var(--surface);
-  background: var(--brand);
-  color: var(--on-brand);
-  font: 700 1.25rem/1 var(--font-body);
-  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--brand) 80%, #000);
-  transition: scale 160ms var(--ease-out);
-}
-
-.product-row:active .add-badge {
-  scale: 0.9;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .store .product-row:not(:disabled):hover {
-    box-shadow:
-      0 1px 2px rgb(31 23 18 / 0.05),
-      0 14px 30px -14px rgb(31 23 18 / 0.3);
-  }
-}
-
 /* --- Carrito ------------------------------------------------------------- */
 
 .store .cart-bar {
@@ -352,16 +275,6 @@ body:has(.store) {
   box-shadow:
     0 18px 36px -14px color-mix(in srgb, var(--brand) 70%, #000),
     inset 0 1px 0 rgb(255 255 255 / 0.12);
-}
-
-.store .store-footer {
-  color: var(--muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-pill.open i {
-    animation: none;
-  }
 }
 
 /* ==========================================================================
