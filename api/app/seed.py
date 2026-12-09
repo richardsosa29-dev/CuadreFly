@@ -6,10 +6,14 @@ Los menús son de relleno hasta tener los menús reales de los restaurantes.
 """
 
 import asyncio
+import re
 import secrets
+import shutil
+import unicodedata
 import uuid
 from datetime import datetime, time
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import delete, select
 
@@ -17,6 +21,7 @@ from .config import settings
 from .crypto import encrypt, token_hash
 from .db import SessionLocal
 from .hours import TZ
+from .media import URL_PREFIX, media_root
 from .models import (
     BusinessHours,
     Category,
@@ -172,6 +177,27 @@ def _cents(usd: float) -> int:
     return int(round(usd * 100))
 
 
+# Fotos de la demo, ya en WebP con el tamaño final. Fuentes y licencias: demo_media/CREDITOS.md
+DEMO_MEDIA = Path(__file__).parent / "demo_media"
+
+
+def _file_slug(name: str) -> str:
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
+
+
+def _demo_image(tenant_id: uuid.UUID, store_slug: str, name: str, kind: str) -> str | None:
+    """Copia la foto de demo a la carpeta de imágenes de la tienda y devuelve su URL."""
+    src = DEMO_MEDIA / store_slug / f"{_file_slug(name)}.webp"
+    if not src.is_file():
+        return None
+    folder = media_root() / str(tenant_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = f"{kind}-{uuid.uuid4().hex}.webp"
+    shutil.copyfile(src, folder / dest)
+    return f"{URL_PREFIX}/{tenant_id}/{dest}"
+
+
 async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
     tenant = Tenant(
         slug=data["slug"],
@@ -193,6 +219,7 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
     session.add(tenant)
     await session.flush()
     tid = tenant.id
+    tenant.cover_url = _demo_image(tid, data["slug"], "cover", "cover")
 
     if data.get("r4_phone"):
         uuid_token = str(uuid.uuid4())
@@ -228,6 +255,7 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
                 price_usd_cents=_cents(price),
                 tags=tags,
                 position=pi,
+                image_url=_demo_image(tid, data["slug"], pname, "product"),
             )
             for gi, (gname, gmin, gmax, opts) in enumerate(groups):
                 group = OptionGroup(tenant_id=tid, name=gname, min_select=gmin, max_select=gmax, position=gi)
@@ -253,6 +281,10 @@ async def _user(session, email: str, name: str, superadmin: bool = False) -> Use
 async def main() -> None:
     async with SessionLocal() as session:
         slugs = [LA_ESQUINA["slug"], BRASA["slug"]]
+        # Las imágenes de las tiendas de demo anteriores se borran con ellas.
+        old_ids = (await session.execute(select(Tenant.id).where(Tenant.slug.in_(slugs)))).scalars().all()
+        for old_id in old_ids:
+            shutil.rmtree(media_root() / str(old_id), ignore_errors=True)
         await session.execute(delete(Tenant).where(Tenant.slug.in_(slugs)))
         await session.flush()
 
