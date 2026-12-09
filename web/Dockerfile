@@ -9,6 +9,9 @@ COPY . .
 # Dominio de las tiendas: laesquina.<VITE_ROOT_DOMAIN>
 ARG VITE_ROOT_DOMAIN=cuadrefly.app
 ENV VITE_ROOT_DOMAIN=$VITE_ROOT_DOMAIN
+# WhatsApp de ventas de la página principal (formato 58412…). Opcional.
+ARG VITE_SALES_WHATSAPP=
+ENV VITE_SALES_WHATSAPP=$VITE_SALES_WHATSAPP
 RUN npm run build
 
 FROM nginx:1.27-alpine

@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import DevBank from './DevBank'
+import Landing from './landing/Landing'
 import PanelApp from './panel/PanelApp'
 import StoreApp from './store/StoreApp'
 
@@ -32,7 +33,10 @@ export default function App() {
           <Route path="/t/:slug/*" element={<StoreFromPath />} />
           {/* El banco simulado y el índice de demo solo existen en la laptop. */}
           {import.meta.env.DEV && <Route path="/banco" element={<DevBank />} />}
-          <Route path="*" element={import.meta.env.DEV ? <DevIndex /> : <Navigate to="/panel" replace />} />
+          {/* Dominio raíz: la página pública de venta. */}
+          <Route path="/" element={<Landing />} />
+          {import.meta.env.DEV && <Route path="/demo" element={<DevIndex />} />}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </>
       )}
     </Routes>

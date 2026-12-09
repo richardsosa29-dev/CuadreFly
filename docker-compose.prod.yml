@@ -65,6 +65,7 @@ services:
       context: ./web
       args:
         VITE_ROOT_DOMAIN: ${ROOT_DOMAIN:?Falta ROOT_DOMAIN}
+        VITE_SALES_WHATSAPP: ${SALES_WHATSAPP:-}
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:80"
