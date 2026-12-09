@@ -1,5 +1,7 @@
 # Cómo probar CuadreFly en tu computadora
 
+Guía paso a paso: encender la demo, cargar los datos y probar con cada usuario. Cada prueba dice qué hacer y qué deberías ver. Si algo no se ve así, anótalo con la hora y el usuario.
+
 ## 1. Antes de empezar (solo la primera vez)
 
 1. Instala **Docker Desktop** y ábrelo. Espera a que diga «Engine running».
@@ -8,6 +10,8 @@
    ```powershell
    cd C:\dev\cuadrefly
    ```
+
+3. Usa **Chrome** para las pruebas. Para ver dos usuarios a la vez, abre el segundo en una ventana de incógnito (Ctrl+Shift+N) o en otro perfil de Chrome: cada ventana guarda su propia sesión.
 
 ## 2. Encender la aplicación
 
@@ -21,7 +25,7 @@ La primera vez tarda unos minutos, porque descarga e instala todo. Para ver que 
 docker compose ps
 ```
 
-Los cuatro servicios (`db`, `redis`, `api` y `web`) deben decir `Up`.
+Los servicios `db`, `redis`, `api` y `web` deben decir `Up`. Si `api` se reinicia una y otra vez, mira el error con `docker compose logs api --tail 50`.
 
 ## 3. Cargar los datos de prueba
 
@@ -29,131 +33,186 @@ Los cuatro servicios (`db`, `redis`, `api` y `web`) deben decir `Up`.
 docker compose exec api python -m app.seed
 ```
 
-Este comando crea las tiendas La Esquina y Brasa y Pan, con sus menús y sus usuarios. Si lo vuelves a correr, todo queda como nuevo: se borran las tiendas y los pedidos de prueba que hayas creado.
+Debe terminar con «Listo: Arepera La Esquina (31 platos) y Brasa y Pan (23 platos)». Crea las dos tiendas con sus menús, fotos y portadas, los usuarios y la tasa BCV del día. Si lo vuelves a correr, esas dos tiendas quedan como nuevas: se borran sus pedidos y lo que hayas cambiado en ellas.
 
 La contraseña de todos los usuarios de prueba está en el archivo `.env.example`, en la línea `SEED_PASSWORD`.
 
-| Usuario | Puesto |
-| --- | --- |
-| admin@cuadrefly.test | Superadmin (ve todas las tiendas) |
-| dueno@laesquina.test | Dueño de La Esquina |
-| caja@laesquina.test | Caja de La Esquina |
-| cocina@laesquina.test | Cocina de La Esquina |
-| dueno@brasaypan.test | Dueño de Brasa y Pan |
+| Usuario | Puesto | Qué puede hacer |
+| --- | --- | --- |
+| admin@cuadrefly.test | Superadmin | Todas las tiendas, altas, estados y dominios |
+| dueno@laesquina.test | Dueño de La Esquina | Todo en su tienda: pedidos, caja, pagos, menú, mi tienda, entrega |
+| caja@laesquina.test | Caja de La Esquina | Pedidos (también el pedido manual), pagos y agotados |
+| cocina@laesquina.test | Cocina de La Esquina | Pedidos (preparar y listo) y agotados |
+| dueno@brasaypan.test | Dueño de Brasa y Pan | Todo en su tienda (cobra por WhatsApp, sin Pago Móvil) |
 
-## 4. Direcciones
+Los clientes de la tienda no tienen usuario: compran sin registrarse.
 
-| Qué | Dónde |
+## 4. Cómo cargar cada página
+
+| Qué | Dirección |
 | --- | --- |
-| Tienda La Esquina | http://localhost:5173/t/laesquina |
-| Tienda Brasa y Pan | http://localhost:5173/t/brasaypan |
-| Panel | http://localhost:5173/panel |
+| Página de venta de CuadreFly | http://localhost:5173 |
+| Índice de la demo (accesos rápidos) | http://localhost:5173/demo |
+| Tienda La Esquina | http://localhost:5173/t/laesquina o http://laesquina.localhost:5173 |
+| Tienda Brasa y Pan | http://localhost:5173/t/brasaypan o http://brasaypan.localhost:5173 |
+| Panel (restaurantes y superadmin) | http://localhost:5173/panel |
 | Banco simulado (R4) | http://localhost:5173/banco |
-| API (documentación) | http://localhost:8010/docs |
+| Documentación de la API | http://localhost:8010/docs |
 
-Consejo: abre la tienda en una ventana normal y el panel en una ventana de incógnito (Ctrl+Shift+N). Así ves al cliente y al restaurante a la vez.
+- **Ver como teléfono en la computadora:** en Chrome pulsa F12 y luego Ctrl+Shift+M; arriba elige un modelo (por ejemplo iPhone 12 Pro).
+- **En un teléfono de verdad:** enciende el túnel temporal y usa la dirección que te da:
 
-## 5. Recorridos para probar
+  ```powershell
+  docker compose --profile tunel up -d tunel
+  docker compose logs tunel | Select-String trycloudflare
+  ```
 
-### Pedido con Pago Móvil (lo principal)
-1. Entra al panel como **dueno@laesquina.test** y pulsa «Activar sonido».
-2. En la otra ventana abre la tienda La Esquina. Agrega platos por más de $5 y pulsa la barra «Ver carrito».
-3. Pulsa «Continuar». Elige Pick-up o Delivery, escribe nombre, teléfono y cédula, y en «¿Cómo vas a pagar?» elige **Pago Móvil**.
-4. En la pantalla de pago verás el monto exacto en Bs. Pulsa **«Demo: simular el Pago Móvil desde el banco»**.
-5. En segundos el pedido queda pagado. En el panel suena y aparece el cartel **«Pedido nuevo #…»**, y la pestaña del navegador muestra «(1)».
-6. Mueve el pedido por las columnas: En preparación, Listo y Entregado. La página de seguimiento del cliente se actualiza sola.
+  Agrégale `/t/laesquina` para la tienda o `/panel` para el panel. Cada vez que arranca, la dirección cambia; si deja de abrir, pide otra con `docker compose --profile tunel up -d --force-recreate tunel`. Mientras está encendido cualquiera con la dirección ve la demo: apágalo al terminar con `docker compose stop tunel`.
+- **Si una página se ve vieja** después de actualizar el código: Ctrl+Shift+R (recarga sin caché). Si sigue igual, `docker compose restart web`.
 
-### Pago que no calza y referencia
-1. Crea otro pedido con Pago Móvil, pero **no** pulses el botón de simular. Anota el monto en Bs.
-2. Abre http://localhost:5173/banco y manda un pago a La Esquina con **otra cédula** y ese monto exacto. Anota la referencia y el teléfono que te muestra.
-3. Ese pago queda «sin pedido» en la pestaña **Pagos** del panel.
-4. Vuelve a la pantalla de pago del cliente. Escribe la **referencia completa del pago** y el **teléfono** que usaste en /banco, y pulsa «Validar pago». El pedido queda pagado.
-5. Prueba también los casos que deben fallar:
-   - con solo 4 dígitos, te pide la referencia completa;
-   - con un teléfono equivocado, no lo asocia;
-   - al sexto intento seguido, te pide esperar.
+## 5. Pruebas por usuario
 
-### Puestos del personal
-Usa «Salir» en el panel y entra con cada usuario:
-- **cocina@laesquina.test:** solo ve Pedidos y Menú. Puede pasar pedidos a «En preparación» y «Listo» y marcar platos como agotados. No puede cambiar precios ni cancelar.
-- **caja@laesquina.test:** ve Pedidos, Pagos y Menú. No ve la Caja del día ni cambia precios.
-- **dueno@laesquina.test:** lo ve todo, también la **Caja** con las ventas del día.
+Hazlas en este orden: el cliente genera los pedidos que luego atienden la cocina, la caja y el dueño.
 
-### Superadmin
-1. Entra como **admin@cuadrefly.test** y pulsa «Tiendas».
-2. Crea una tienda. La contraseña temporal del dueño aparece una sola vez: cópiala. Al entrar, el dueño tiene que cambiarla.
-3. Suspende una tienda y entra con su dueño: el panel avisa que la tienda está suspendida.
+### 5.1 Visitante: página de venta
 
-### Mi tienda y Entrega
-1. Entra como **dueno@laesquina.test** y abre la pestaña **Mi tienda**.
-2. Toca otro color: la vista previa cambia al instante. Sube un logo y una foto de portada (JPG o PNG de tu computadora).
-3. Pulsa «Guardar y publicar» y abre la tienda: ya se ve con lo nuevo.
-4. Abre **Entrega**: agrega una zona, cambia el pedido mínimo o cierra un día, y guarda. La tienda lo usa de inmediato.
-5. Apaga «Recibir pedidos» y guarda: la tienda dice que está cerrada.
-6. Con **caja** o **cocina**, esas pestañas no aparecen.
+1. Abre http://localhost:5173. Arriba ves la portada con el teléfono que muestra una tienda.
+2. Baja despacio: cada sección aparece suave al entrar en pantalla (funciones, cómo empezar, planes, preguntas).
+3. Abre y cierra las preguntas frecuentes. Pulsa el botón de contacto: abre WhatsApp.
+4. Repite en vista de teléfono (F12 → Ctrl+Shift+M): nada se sale de la pantalla.
+
+Los precios de los planes todavía dicen «$XX» hasta definirlos.
+
+### 5.2 Cliente: comprar en La Esquina (con Pago Móvil)
+
+Hazlo en vista de teléfono.
+
+1. Abre http://localhost:5173/t/laesquina.
+2. **Portada:** arriba una franja oscura dice «Abierto ahora · Delivery gratis desde $25,00». Debajo, la cabecera naranja con el logo, la lupa y la bolsa; luego la portada con foto, el nombre grande y los datos (abierto, 25–40 min, delivery desde $1,50).
+3. **Buscar:** toca la lupa de la cabecera: baja al buscador. Escribe «queso»: solo quedan los platos con queso. Borra el texto.
+4. **Categorías:** baja por el menú. La barra de categorías se queda fija arriba y se pinta la categoría que estás viendo. Toca «Bebidas»: baja directo a esa sección.
+5. **Lo más pedido:** desliza la fila con el dedo (o con Mayús + rueda del ratón); se detiene en cada plato, numerados 1, 2, 3…
+6. **Agregar:** toca «Reina pepiada». Elige la masa (obligatoria) y un extra: lo elegido se tiñe de naranja. Pulsa **Agregar**. En la bolsa de la cabecera aparece un 1 y abajo la barra negra «Ver carrito · 1 producto».
+7. Agrega algo más hasta pasar de $5 (el pedido mínimo). Pulsa **Ver carrito**.
+8. **Carrito:** cambia cantidades con − y +. Prueba el cupón `BIENVENIDO` (10 % desde $5). La barra de delivery gratis se llena según el total.
+9. Pulsa **Continuar**. Elige **Delivery** y una zona, escribe dirección, nombre, teléfono y cédula, y elige **Pago Móvil**.
+10. **Pago:** ves el monto exacto en Bs en una tarjeta oscura y el tiempo que queda con la tasa congelada (15 minutos). Pulsa **«Demo: simular el Pago Móvil desde el banco»**. En segundos dice que está pagado.
+11. **Seguimiento:** la página «Seguir mi pedido» muestra el estado y una barra de avance. Déjala abierta: cambia sola cuando el restaurante mueve el pedido (5.4).
+
+Prueba también:
+- Toca el botón verde de WhatsApp: abre una conversación con el número de prueba.
+- Al final de la página, el pie oscuro muestra la dirección, el horario, el contacto, los pagos y la tasa BCV.
+- En la computadora (sin vista de teléfono), el menú se ve en 4 columnas y la portada muestra el logo grande a la derecha.
+
+### 5.3 Cliente: comprar en Brasa y Pan (cobro por WhatsApp)
+
+1. Abre http://localhost:5173/t/brasaypan: todo sale en verde, el color de esa tienda.
+2. Agrega una «Clásica»: elige el punto de la carne y el acompañante.
+3. En el carrito prueba el cupón `DELIVERYGRATIS` (desde $15).
+4. Continúa y envía el pedido: se abre WhatsApp con el pedido escrito. El pago se coordina por ese chat.
+5. Los lunes Brasa y Pan está cerrada: la franja de arriba dice cuándo abre y se puede programar el pedido.
+
+### 5.4 Cocina (cocina@laesquina.test)
+
+1. En una ventana de incógnito abre http://localhost:5173/panel y entra con **cocina@laesquina.test**.
+2. Llegas directo a **Pedidos**. Pulsa **Activar sonido**.
+3. Desde la ventana del cliente haz otro pedido pagado (5.2). En el panel suena, aparece el cartel «Pedido nuevo #…» y la pestaña dice «(1)».
+4. Pasa el pedido a **En preparación** y luego a **Listo**: la tarjeta cambia de columna y de color, y la página de seguimiento del cliente se actualiza sola.
+5. Abre **Menú** y marca un plato como **agotado**. En la tienda aparece en gris con «Agotado» y no se puede agregar. Vuelve a activarlo.
+6. Comprueba lo que **no** puede hacer: no ve Caja, Pagos, Mi tienda ni Entrega; no puede cambiar precios, cancelar pedidos ni crear pedidos manuales.
+
+### 5.5 Caja (caja@laesquina.test)
+
+1. Entra con **caja@laesquina.test**.
+2. **Pedido manual:** en Pedidos pulsa **Nuevo pedido**.
+   - Toca «Chicha» dos veces: el ticket muestra 2.
+   - Toca «Reina pepiada», elige la masa y un extra, y pulsa **Agregar**.
+   - Cambia a **Delivery**, elige la zona y escribe la dirección: el total suma el delivery.
+   - Escribe nombre y teléfono, elige la forma de pago y pulsa **Crear pedido**. Aparece en «Nuevos» con la etiqueta **Caja**, y en la cocina suena el aviso.
+   - Funciona aunque la tienda esté cerrada o el pedido no llegue al mínimo.
+3. **Pago que no calza:**
+   - Como cliente, crea un pedido con Pago Móvil y **no** pulses el botón de simular. Anota el monto en Bs.
+   - Abre http://localhost:5173/banco y manda un pago a La Esquina con **otra cédula** y ese monto exacto. Anota la referencia y el teléfono.
+   - En el panel, la pestaña **Pagos** lo muestra como «sin pedido».
+   - En la pantalla de pago del cliente escribe la **referencia completa** y el **teléfono** usados en /banco y pulsa «Validar pago»: el pedido queda pagado.
+   - Deben fallar: con solo 4 dígitos pide la referencia completa; con otro teléfono no lo asocia; al sexto intento seguido pide esperar.
+4. Comprueba que **no** ve la Caja del día, Mi tienda ni Entrega, y que en Menú solo marca agotados.
+
+### 5.6 Dueño de La Esquina (dueno@laesquina.test)
+
+1. Entra con **dueno@laesquina.test**. Llegas a **Inicio**: estado de la tienda, ventas y pedidos de hoy, «Pon tu tienda a punto» y lo más pedido.
+2. **Pedidos:** puede hacer todo lo de cocina y caja, y además **cancelar** un pedido. Un pedido sin avanzar por 30 minutos se marca en rojo con «Atrasado».
+3. **Caja:** ventas del día en $ y Bs, ticket promedio, cobros por método y ventas por hora. Con las flechas ve días anteriores. Los pedidos cancelados no cuentan.
+4. **Pagos:** lo cobrado hoy por Pago Móvil y los pagos sin pedido.
+5. **Menú:**
+   - Crea la categoría «Prueba» con +. Cámbiale el nombre tocando el título y ocúltala con el interruptor.
+   - Pulsa **Nuevo plato**: nombre, descripción, precio (muestra cuánto es en Bs), costo con su margen, etiquetas y una foto de tu computadora.
+   - En **Opciones** agrega el grupo «Tamaño», márcalo como obligatorio y agrega «Porción» y «Entero +$15». Pulsa **Crear plato**.
+   - Abre la tienda: el plato aparece con su foto y sus opciones. Cambia el precio en el panel y recarga la tienda: se actualiza.
+   - Una categoría con platos no se puede borrar.
+   - **Importar desde Excel:** descarga la plantilla, llénala, súbela, revisa la vista previa y aplica.
+6. **Mi tienda:**
+   - Cambia el color: la vista previa cambia al instante. Sube un logo y una portada.
+   - Pulsa **Guardar y publicar** y recarga la tienda: cabecera, botones y pie usan el color nuevo, y el logo aparece en la cabecera, la portada y el pie.
+7. **Dominio propio** (abajo, en Mi tienda):
+   - Escribe `pedidos.laesquina.localhost` y pulsa **Conectar dominio**. Muestra el registro CNAME a crear y el estado «pendiente».
+   - La aprobación la hace el superadmin (5.8). Una vez aprobado, abre http://pedidos.laesquina.localhost:5173: la tienda abre en ese dominio.
+8. **Entrega:**
+   - Agrega una zona, cambia el pedido mínimo o cierra un día, y guarda. La tienda lo usa de inmediato.
+   - Apaga «Recibir pedidos» y guarda: la tienda dice que está cerrada. Vuelve a encenderlo.
+
+### 5.7 Dueño de Brasa y Pan (dueno@brasaypan.test)
+
+1. Entra con **dueno@brasaypan.test**. Solo ve su tienda: no hay forma de entrar a La Esquina (prueba abrir http://localhost:5173/panel/laesquina: lo devuelve).
+2. Repite 5.6 pasos 2 a 6. Como cobra por WhatsApp, Pagos no muestra Pago Móvil.
+
+### 5.8 Superadmin (admin@cuadrefly.test)
+
+1. Entra con **admin@cuadrefly.test**: puede elegir cualquier tienda y ver su panel completo.
+2. Pulsa **Tiendas** (o abre http://localhost:5173/panel/admin):
+   - Filtra por estado (prueba, activa, suspendida).
+   - **Crea una tienda** con su dueño. La contraseña temporal aparece una sola vez: cópiala. Sal y entra con ese dueño: le pide cambiarla.
+   - **Suspende** esa tienda y entra con su dueño: el panel avisa que está suspendida y su página no abre. Vuelve a activarla.
+3. **Dominios propios** (en la misma página): aparece el dominio pedido en 5.6, «por revisar».
+   - Pulsa **Comprobar DNS**, luego **Aprobar**.
+   - Abre http://pedidos.laesquina.localhost:5173: la tienda abre en ese dominio.
+   - Prueba también **Rechazar** con una nota: el dueño la ve en Mi tienda.
+4. En el teléfono (vista de teléfono) la lista de tiendas se ve como tarjetas, sin salirse de la pantalla.
+
+## 6. Pruebas generales
 
 ### Tienda instalable y sin conexión
-Hazlo en **Chrome** (el navegador de Claude no permite instalar ni funcionar sin conexión).
-1. Abre `http://laesquina.localhost:5173` y espera unos segundos: la tienda guarda el menú y los platos en el teléfono.
-2. Arriba aparece la tarjeta «Ten Arepera La Esquina a un toque». Pulsa **Instalar**, o el ícono de instalar a la derecha de la barra de direcciones. Se abre en su propia ventana con el ícono de la tienda (su logo, o su inicial sobre su color).
+Hazlo en **Chrome** (el navegador integrado de Claude no permite instalar ni funcionar sin conexión).
+1. Abre http://laesquina.localhost:5173 y espera unos segundos: la tienda guarda el menú y los platos.
+2. Arriba aparece la tarjeta «Ten Arepera La Esquina a un toque». Pulsa **Instalar**: se abre en su propia ventana con el ícono de la tienda.
 3. Agrega algo al carrito. Pulsa F12 → pestaña **Network** → cambia «No throttling» por **Offline**.
-4. Recarga la página: aparece la franja «Sin conexión», el menú se ve y el carrito sigue ahí. Abre un plato, elige opciones y agrégalo: también funciona.
-5. Ve a la entrega: el botón dice «Sin conexión · tu pedido te espera» y no deja enviar. Vuelve a **No throttling**: el botón se activa solo.
-6. «Ahora no» oculta la tarjeta para esa tienda. Para verla de nuevo: F12 → Application → Local storage → borra `cf.install.hidden.laesquina`.
+4. Recarga: aparece la franja «Sin conexión», el menú se ve y el carrito sigue ahí. Abre un plato y agrégalo: también funciona.
+5. Ve a la entrega: el botón dice «Sin conexión · tu pedido te espera». Vuelve a **No throttling**: el botón se activa solo.
+6. «Ahora no» oculta la tarjeta. Para verla de nuevo: F12 → Application → Local storage → borra `cf.install.hidden.laesquina`.
 
-En un teléfono real, instalar y abrir sin señal necesita HTTPS: abre la tienda por el túnel de Cloudflare (ver «Abrirla en el teléfono» en el README) o en su dominio. Por la IP de la red local (`http://192.168…`) la tienda abre, pero el navegador no deja instalarla.
+En un teléfono real, instalar y abrir sin señal necesita HTTPS: usa el túnel (sección 4).
 
-### Panel nuevo e Inicio
-1. Entra como **dueno@laesquina.test**. Llegas a **Inicio**: portada con el estado de la tienda, ventas y pedidos de hoy, «Pon tu tienda a punto» con los pasos que faltan y lo más pedido.
-2. La barra lateral oscura lleva a cada sección. En el teléfono se vuelve una franja arriba con pestañas que se deslizan.
-3. Pedidos ahora está en `/panel/laesquina/pedidos`. Caja y cocina entran directo ahí.
-4. En **Pedidos**, cada columna tiene su color (nuevos fucsia, en preparación naranja, listos verde, programados violeta) y dice qué falta cuando está vacía. Pasa un pedido a «Preparar»: la tarjeta cambia de columna y de color. Tras 30 minutos sin avanzar, la tarjeta se marca en rojo con «Atrasado».
-5. En **Caja**, las flechas cambian de día; el gráfico de ventas por hora muestra una barra por hora. **Pagos** muestra lo cobrado hoy por Pago Móvil y los pagos sin pedido.
-
-### Pedido manual (teléfono o mostrador)
-1. Entra como **caja@laesquina.test** y abre **Pedidos**. Pulsa **Nuevo pedido**.
-2. Toca «Chicha» dos veces: el ticket muestra 2. Toca «Reina pepiada»: elige la masa y un extra, y pulsa **Agregar**.
-3. Cambia a **Delivery**, elige la zona y escribe la dirección: el total suma el delivery.
-4. Escribe nombre y teléfono, elige la forma de pago y pulsa **Crear pedido**. Aparece en «Nuevos» con la etiqueta **Caja**, y en la cocina suena el aviso.
-5. Funciona aunque la tienda esté cerrada o el pedido sea menor al mínimo. Con **cocina@laesquina.test** el botón no aparece.
-
-### Compra de punta a punta en el teléfono
-1. Abre la tienda con el teléfono (o F12 → vista de teléfono). Abre un plato con opciones: lo que eliges se tiñe del color de la tienda.
-2. En el carrito, la barra del delivery gratis se llena con ese color. En **Entrega y pago** los pasos van numerados del 1 al 4.
-3. Elige Pago Móvil: el monto en Bs va en una tarjeta oscura con el tiempo que le queda. Pulsa «Demo: simular el Pago Móvil desde el banco».
-4. En **Seguir mi pedido** la cabecera dice el estado actual con una barra de avance. Muévelo desde el panel y espera unos segundos: cambia solo.
-
-### Editar el menú
-1. Abre **Menú**. A la izquierda están las categorías; las flechas cambian su orden en la tienda.
-2. Escribe «Postres» en «Nueva categoría» y pulsa +. Cámbiale el nombre tocando el título; el interruptor la oculta de la tienda.
-3. Pulsa **Nuevo plato**: nombre, descripción, precio (se ve cuánto es en Bs), costo opcional con su margen, etiquetas y foto.
-4. En **Opciones** agrega un grupo, por ejemplo «Tamaño», márcalo como obligatorio y agrega «Porción» y «Entero +$15». Pulsa **Crear plato**.
-5. Abre la tienda: el plato aparece con su foto y sus opciones. Vuelve, ábrelo y cambia el precio: la tienda lo muestra al recargar.
-6. Una categoría con platos no se puede borrar; primero mueve o borra sus platos.
-7. Con **caja** o **cocina**, Menú solo deja marcar platos como agotados.
-
-### Importar el menú
-En Menú, pulsa «Importar desde Excel» y descarga la plantilla. Llénala en Excel y súbela. Revisa la vista previa y aplica.
+### Pantallas de distintos tamaños
+Con F12 → Ctrl+Shift+M prueba iPhone SE (375), un Android angosto (360) y una tablet (768), y también la pantalla completa. En ninguna debe aparecer desplazamiento hacia los lados ni textos cortados: tienda, carrito, pago, panel y superadmin.
 
 ### Accesibilidad
-- **Letra grande:** en el teléfono, sube el tamaño de letra del sistema. En la computadora, en Chrome: Configuración → Apariencia → Tamaño de fuente → Muy grande. Todo crece y nada se tapa.
-- **Teclado:** en la tienda, llega a un plato con Tab y ábrelo con Enter. Tab da la vuelta dentro de la ficha. Escape la cierra y vuelves al plato.
-- **Menos movimiento:** en Windows, ve a Configuración → Accesibilidad → Efectos visuales y apaga «Efectos de animación». Las animaciones desaparecen.
+- **Letra grande:** en el teléfono sube el tamaño de letra del sistema; en Chrome: Configuración → Apariencia → Tamaño de fuente → Muy grande. Todo crece y nada se tapa.
+- **Teclado:** en la tienda llega a un plato con Tab y ábrelo con Enter. Tab da la vuelta dentro de la ficha; Escape la cierra y vuelves al plato.
+- **Menos movimiento:** en Windows, Configuración → Accesibilidad → Efectos visuales → apaga «Efectos de animación». Las animaciones desaparecen.
 
-### Ver la tienda como en un teléfono desde la computadora
-En Chrome pulsa F12 y luego Ctrl+Shift+M. Arriba, elige un modelo de teléfono.
-
-## 6. Problemas comunes
+## 7. Problemas comunes
 
 | Pasa esto | Haz esto |
 | --- | --- |
 | La página no carga | `docker compose ps`; si algo no está «Up», `docker compose up -d` |
 | Quiero ver los errores de la API | `docker compose logs api --tail 50` |
 | Al entrar dice «Demasiados intentos» | Espera 15 minutos, o borra los contadores con `docker compose exec redis redis-cli FLUSHDB` |
+| Los platos salen sin foto | Corre de nuevo el seed (paso 3) |
 | Quiero empezar de cero | `docker compose exec api python -m app.seed` |
-| Algo se ve raro después de actualizar el código | `docker compose restart api web` |
+| Algo se ve raro después de actualizar el código | Ctrl+Shift+R; si sigue, `docker compose restart api web` |
+| `pedidos.laesquina.localhost` no abre | El dominio tiene que estar aprobado por el superadmin (5.8) |
 
-## 7. Apagar
+## 8. Apagar
 
 ```powershell
 docker compose down
