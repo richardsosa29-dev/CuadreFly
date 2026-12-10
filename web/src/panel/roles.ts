@@ -11,3 +11,11 @@ export const isManager = (role: Role) => role === 'owner' || role === 'manager' 
 export const canSeePayments = (role: Role) => isManager(role) || role === 'cashier'
 export const canCancelOrders = canSeePayments
 export const isKitchen = (role: Role) => role === 'kitchen'
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Dueño',
+  manager: 'Gerente',
+  cashier: 'Caja',
+  kitchen: 'Cocina',
+  superadmin: 'Soporte CuadreFly',
+}

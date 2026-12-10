@@ -16,12 +16,13 @@ import {
   IconOrders,
   IconPayments,
   IconStore,
+  IconTeam,
 } from './icons'
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PanelHeader from './PanelHeader'
 import PaymentsPanel from './PaymentsPanel'
-import { canSeePayments, isManager, type Role } from './roles'
+import { canSeePayments, isManager, ROLE_LABELS, type Role } from './roles'
 import './panel.css'
 
 // Solo el superadmin descarga el código de la pantalla de tiendas.
@@ -30,14 +31,7 @@ const AdminTenants = lazy(() => import('../admin/AdminTenants'))
 const StoreSettings = lazy(() => import('./StoreSettings'))
 const DeliverySettings = lazy(() => import('./DeliverySettings'))
 const MenuStudio = lazy(() => import('./MenuStudio'))
-
-const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Dueño',
-  manager: 'Gerente',
-  cashier: 'Caja',
-  kitchen: 'Cocina',
-  superadmin: 'Soporte CuadreFly',
-}
+const TeamSettings = lazy(() => import('./TeamSettings'))
 
 /** El panel usa su propia paleta (tinta y degradado); la tienda conserva la suya. */
 function usePanelTheme() {
@@ -221,6 +215,7 @@ const TITLES: Record<string, string> = {
   menu: 'Menú',
   'mi-tienda': 'Mi tienda',
   entrega: 'Entrega y horarios',
+  equipo: 'Equipo',
 }
 
 function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
@@ -244,6 +239,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
     { to: `${base}/menu`, label: 'Menú', icon: <IconMenu />, show: true },
     { to: `${base}/mi-tienda`, label: 'Mi tienda', icon: <IconStore />, show: manager },
     { to: `${base}/entrega`, label: 'Entrega', icon: <IconDelivery />, show: manager },
+    { to: `${base}/equipo`, label: 'Equipo', icon: <IconTeam />, show: manager },
   ]
 
   const exit = () => {
@@ -327,6 +323,10 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
             />
             <Route path="mi-tienda" element={manager ? lazyPage(<StoreSettings slug={slug} />) : toOrders} />
             <Route path="entrega" element={manager ? lazyPage(<DeliverySettings slug={slug} />) : toOrders} />
+            <Route
+              path="equipo"
+              element={manager ? lazyPage(<TeamSettings slug={slug} role={role} storeName={name} />) : toOrders}
+            />
             <Route path="*" element={<Navigate to={base} replace />} />
           </Routes>
         </div>

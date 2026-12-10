@@ -530,3 +530,186 @@
 .domain-settings .settings-status:empty {
   display: none;
 }
+
+/* --- Equipo ---------------------------------------------------------------- */
+
+.team-settings {
+  display: grid;
+  gap: 16px;
+  max-width: 880px;
+}
+
+.team-note:empty {
+  display: none;
+}
+
+.team-note p {
+  margin: 0;
+}
+
+.team-add {
+  display: grid;
+  gap: 14px;
+}
+
+.team-roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.team-roles legend {
+  grid-column: 1 / -1;
+}
+
+.team-roles .choice {
+  align-items: flex-start;
+  min-height: 0;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.team-roles .choice input {
+  margin-top: 3px;
+  accent-color: var(--brand);
+}
+
+.team-roles .choice span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.team-roles .choice small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.team-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.team-add-actions .hint {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.team-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  margin-left: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8125rem;
+  vertical-align: middle;
+}
+
+.team-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.team-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'avatar who role'
+    'avatar actions actions';
+  align-items: center;
+  gap: 6px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.team-row:first-child {
+  border-top: 0;
+}
+
+.team-row .user-avatar {
+  grid-area: avatar;
+  align-self: start;
+}
+
+.team-who {
+  grid-area: who;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.team-who strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.team-who small {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.team-flags:empty {
+  display: none;
+}
+
+.team-role {
+  grid-area: role;
+}
+
+.team-role .field {
+  margin: 0;
+}
+
+.team-role select {
+  min-width: 9rem;
+}
+
+.team-role-label {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.team-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-confirm {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (max-width: 520px) {
+  .team-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'avatar who'
+      'avatar role'
+      'avatar actions';
+  }
+
+  .team-role select {
+    width: 100%;
+  }
+}

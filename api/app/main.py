@@ -17,6 +17,7 @@ from .routers import (
     pwa,
     r4_webhooks,
     store_settings,
+    team,
 )
 
 # La documentación interactiva solo en la laptop: en producción no se publica el mapa de la API.
@@ -41,6 +42,7 @@ app.include_router(live.router)
 app.include_router(r4_webhooks.router)
 app.include_router(store_settings.router)
 app.include_router(domains.router)
+app.include_router(team.router)
 # Logos y portadas: archivos WebP que la API ya revisó y volvió a codificar (ver media.py).
 app.mount(URL_PREFIX, StaticFiles(directory=media_root()), name="media")
 # El simulador marca pedidos como pagados sin dinero real: solo existe en la laptop.

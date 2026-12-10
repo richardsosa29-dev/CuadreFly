@@ -62,5 +62,7 @@ export async function api<T>(path: string, init: RequestInit & { auth?: boolean 
     }
     throw new ApiError(res.status, detail, problems)
   }
+  // 204 (borrar, por ejemplo) no trae cuerpo.
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }

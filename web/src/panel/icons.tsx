@@ -65,6 +65,13 @@ export const IconDelivery = (p: P) => (
     <circle cx="17.5" cy="17.5" r="1.8" />
   </Icon>
 )
+export const IconTeam = (p: P) => (
+  <Icon {...p}>
+    <circle cx="9" cy="8" r="3.2" />
+    <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+    <path d="M15.5 5.2a3 3 0 0 1 0 5.6M17 14.2a5 5 0 0 1 3.5 4.8" />
+  </Icon>
+)
 export const IconExternal = (p: P) => (
   <Icon {...p}>
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />

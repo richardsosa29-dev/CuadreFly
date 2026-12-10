@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -15,6 +16,15 @@ from .models import User
 _hasher = PasswordHash.recommended()
 _bearer = HTTPBearer(auto_error=False)
 _ALGO = "HS256"
+
+
+# Sin letras ni números que se confundan al dictarla (0/O, 1/l/I).
+_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def temp_password() -> str:
+    """Contraseña temporal para una cuenta nueva o restablecida; se muestra una vez."""
+    return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(12))
 
 
 def hash_password(password: str) -> str:

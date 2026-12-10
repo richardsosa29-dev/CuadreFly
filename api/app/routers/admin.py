@@ -1,7 +1,6 @@
 """Superadmin de CuadreFly: alta de tiendas y su estado. Solo usuarios con `is_superadmin`."""
 
 import re
-import secrets
 from datetime import time
 from typing import Annotated, Literal
 
@@ -15,6 +14,7 @@ from ..db import get_session
 from ..models import AuditEvent, BusinessHours, Membership, Order, Product, Tenant, User
 from ..orders import normalize_phone
 from ..security import CurrentUser, hash_password
+from ..security import temp_password as new_temp_password
 
 router = APIRouter(prefix="/api/admin", tags=["superadmin"])
 
@@ -122,14 +122,6 @@ class TenantPatch(BaseModel):
     status: Literal["trial", "active", "suspended"]
 
 
-# Sin letras ni números que se confundan al dictarla (0/O, 1/l/I).
-_PASSWORD_ALPHABET = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-
-
-def _temp_password() -> str:
-    return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(12))
-
-
 @router.get("/tenants", response_model=list[TenantRow])
 async def list_tenants(_: Superadmin, session: Session) -> list[TenantRow]:
     tenants = (await session.execute(select(Tenant).order_by(Tenant.name))).scalars().all()
@@ -195,7 +187,7 @@ async def create_tenant(
 
     temp_password: str | None = None
     if owner is None:
-        temp_password = _temp_password()
+        temp_password = new_temp_password()
         owner = User(
             email=data.owner_email,
             full_name=data.owner_name,

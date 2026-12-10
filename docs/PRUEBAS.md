@@ -40,7 +40,7 @@ La contraseña de todos los usuarios de prueba está en el archivo `.env.example
 | Usuario | Puesto | Qué puede hacer |
 | --- | --- | --- |
 | admin@cuadrefly.test | Superadmin | Todas las tiendas, altas, estados y dominios |
-| dueno@laesquina.test | Dueño de La Esquina | Todo en su tienda: pedidos, caja, pagos, menú, mi tienda, entrega |
+| dueno@laesquina.test | Dueño de La Esquina | Todo en su tienda: pedidos, caja, pagos, menú, mi tienda, entrega y equipo |
 | caja@laesquina.test | Caja de La Esquina | Pedidos (también el pedido manual), pagos y agotados |
 | cocina@laesquina.test | Cocina de La Esquina | Pedidos (preparar y listo) y agotados |
 | dueno@brasaypan.test | Dueño de Brasa y Pan | Todo en su tienda (cobra por WhatsApp, sin Pago Móvil) |
@@ -160,11 +160,24 @@ Prueba también:
 8. **Entrega:**
    - Agrega una zona, cambia el pedido mínimo o cierra un día, y guarda. La tienda lo usa de inmediato.
    - Apaga «Recibir pedidos» y guarda: la tienda dice que está cerrada. Vuelve a encenderlo.
+9. **Equipo:**
+   - Agrega a «Pedro Prueba», `pedro@laesquina.test`, como **Cocina**. Aparece su contraseña temporal una sola vez: cópiala y pulsa «Ya la compartí». En la lista sale con «Aún no entra».
+   - En otra ventana entra con ese correo y esa contraseña: pide cambiarla y luego ve solo Pedidos y Menú.
+   - Vuelve al dueño y cámbiale el puesto a **Caja**: al recargar, Pedro ve también Pagos.
+   - Pulsa **Nueva contraseña**: la anterior deja de servir y aparece otra temporal.
+   - Agrega a `dueno@brasaypan.test` como Caja: como ya tiene cuenta, no se crea contraseña y sale «También en otro comercio». A esa persona no se le puede generar contraseña desde aquí.
+   - Pulsa **Quitar** y confirma: esa persona ya no entra a La Esquina.
+   - Tu propia fila (marcada «Tú») no se puede cambiar, y la tienda nunca se queda sin dueño.
 
 ### 5.7 Dueño de Brasa y Pan (dueno@brasaypan.test)
 
 1. Entra con **dueno@brasaypan.test**. Solo ve su tienda: no hay forma de entrar a La Esquina (prueba abrir http://localhost:5173/panel/laesquina: lo devuelve).
-2. Repite 5.6 pasos 2 a 6. Como cobra por WhatsApp, Pagos no muestra Pago Móvil.
+2. Repite 5.6 pasos 2 a 6 y 9. Como cobra por WhatsApp, Pagos no muestra Pago Móvil.
+
+### 5.7b Gerente
+
+1. Como dueño de La Esquina, agrega a alguien como **Gerente** (5.6, paso 9) y entra con esa cuenta.
+2. Ve todo el panel, también **Equipo**, pero solo puede agregar, cambiar o quitar a **Caja** y **Cocina**: no da el puesto de dueño ni de gerente, y no toca al dueño.
 
 ### 5.8 Superadmin (admin@cuadrefly.test)
 

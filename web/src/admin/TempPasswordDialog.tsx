@@ -9,11 +9,16 @@ export default function TempPasswordDialog({
   storeName,
   password,
   onClose,
+  title,
+  intro,
 }: {
   email: string
   storeName: string
   password: string
   onClose: () => void
+  /** Por defecto, los textos del alta de una tienda. */
+  title?: string
+  intro?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [copied, setCopied] = useState(false)
@@ -41,8 +46,10 @@ export default function TempPasswordDialog({
       // Escape no la cierra: así no se pierde sin querer antes de copiarla.
       onCancel={(e) => e.preventDefault()}
     >
-      <h2 id="secret-title">Tienda «{storeName}» creada</h2>
-      <p>Pásale al dueño su correo y esta contraseña temporal. Al entrar por primera vez tendrá que cambiarla.</p>
+      <h2 id="secret-title">{title ?? `Tienda «${storeName}» creada`}</h2>
+      <p>
+        {intro ?? 'Pásale al dueño su correo y esta contraseña temporal. Al entrar por primera vez tendrá que cambiarla.'}
+      </p>
       <dl className="secret-box">
         <dt>Correo</dt>
         <dd>{email}</dd>
@@ -51,7 +58,7 @@ export default function TempPasswordDialog({
           <input readOnly value={password} aria-label="Contraseña temporal" onFocus={(e) => e.target.select()} />
         </dd>
       </dl>
-      <p className="notice notice-closed">Solo se muestra esta vez. Si la pierdes, habrá que crear otra.</p>
+      <p className="notice notice-closed">Solo se muestra esta vez. Si la pierdes, habrá que generar otra.</p>
       <p className="sr-only" role="status">
         {copied ? 'Contraseña copiada' : ''}
       </p>
