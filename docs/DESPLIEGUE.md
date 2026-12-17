@@ -11,7 +11,7 @@ Archivos: `docker-compose.prod.yml`, `.env.prod.example`, `web/Dockerfile`, `web
 
 ## 1. Lo que necesitas
 
-- Un servidor Linux (Ubuntu 24.04) con **4 GB de RAM** y 40 GB de disco, en **EE. UU.** (menos demora desde Venezuela que Europa). Por ejemplo, Hetzner (Ashburn o Hillsboro) o DigitalOcean (Nueva York), entre $10 y $25 al mes. Con 2 GB la app corre, pero compilar la web en el mismo servidor puede quedarse sin memoria.
+- Un servidor Linux (Ubuntu 24.04) con **4 GB de RAM** y 40 GB de disco, lo más cerca posible de Venezuela. Recomendado: **Vultr en Miami**, plan Cloud Compute de 2 vCPU y 4 GB (unos $20 al mes). Alternativa: DigitalOcean de 4 GB en Nueva York o Atlanta ($24 al mes). Hetzner en EE. UU. subió a unos $37 al mes en 2026, y su sede de Alemania es barata pero queda lejos. Con 2 GB la app corre, pero compilar la web en el mismo servidor puede quedarse sin memoria.
 - Docker y su plugin compose: `curl -fsSL https://get.docker.com | sh`.
 - Un dominio con sus DNS en Cloudflare (plan gratis). En esta guía: `cuadrefly.app`.
 - Para los pagos con Pago Móvil: credenciales de R4 Conecta en modo `sandbox` (pruebas) o `production`. Para una demo sin R4 deja `R4_MODE=sandbox` y las tiendas cobran por WhatsApp. El simulador no arranca en producción.
