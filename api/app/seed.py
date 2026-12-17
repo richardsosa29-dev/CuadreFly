@@ -210,7 +210,8 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
         city=data["city"],
         plan=data["plan"],
         status="active",
-        payment_mode=data["payment_mode"],
+        # Fuera de la laptop no hay simulador de R4: la demo cobra por WhatsApp hasta conectar R4.
+        payment_mode=data["payment_mode"] if settings.is_dev else "whatsapp",
         prep_minutes=data["prep_minutes"],
         min_order_usd_cents=data["min_order_usd_cents"],
         free_delivery_from_usd_cents=data["free_delivery_from_usd_cents"],
@@ -221,7 +222,7 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
     tid = tenant.id
     tenant.cover_url = _demo_image(tid, data["slug"], "cover", "cover")
 
-    if data.get("r4_phone"):
+    if data.get("r4_phone") and settings.is_dev:
         uuid_token = str(uuid.uuid4())
         session.add(
             R4Credentials(

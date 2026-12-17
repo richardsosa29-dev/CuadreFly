@@ -11,9 +11,10 @@ Archivos: `docker-compose.prod.yml`, `.env.prod.example`, `web/Dockerfile`, `web
 
 ## 1. Lo que necesitas
 
-- Un servidor Linux (Ubuntu 24.04 sirve) con 2 GB de RAM y 20 GB de disco, con Docker y el plugin compose: `curl -fsSL https://get.docker.com | sh`.
+- Un servidor Linux (Ubuntu 24.04) con **4 GB de RAM** y 40 GB de disco, en **EE. UU.** (menos demora desde Venezuela que Europa). Por ejemplo, Hetzner (Ashburn o Hillsboro) o DigitalOcean (Nueva York), entre $10 y $25 al mes. Con 2 GB la app corre, pero compilar la web en el mismo servidor puede quedarse sin memoria.
+- Docker y su plugin compose: `curl -fsSL https://get.docker.com | sh`.
 - Un dominio con sus DNS en Cloudflare (plan gratis). En esta guía: `cuadrefly.app`.
-- Para los pagos: credenciales de R4 Conecta en modo `sandbox` (pruebas) o `production`. El simulador no arranca en producción.
+- Para los pagos con Pago Móvil: credenciales de R4 Conecta en modo `sandbox` (pruebas) o `production`. Para una demo sin R4 deja `R4_MODE=sandbox` y las tiendas cobran por WhatsApp. El simulador no arranca en producción.
 
 ## 2. Túnel de Cloudflare
 
@@ -47,15 +48,31 @@ Guarda una copia de `.env.prod` fuera del servidor (un gestor de contraseñas). 
 
 ## 4. Datos iniciales
 
-La base arranca vacía (el seed de demostración no se corre en producción).
+La base arranca vacía.
 
 ```bash
 cf exec api python -m app.manage crear-admin tu@correo.com "Tu Nombre"
-cf exec api python -m app.manage tasa 36,54
+cf logs tasa
 ```
 
-- `crear-admin` crea el superadmin y muestra una contraseña temporal **una sola vez**; al entrar a `/panel` pide cambiarla. Desde `/panel/admin` se dan de alta las tiendas con su dueño.
-- `tasa` guarda la tasa BCV del día. **Hoy hay que cargarla a mano cada día hábil** (la consulta automática a R4 está pendiente). Sin tasa del día, la tienda usa la última guardada.
+- `crear-admin` crea el superadmin y muestra una contraseña temporal **una sola vez**; al entrar a `/panel` pide cambiarla. Desde `/panel/admin` se dan de alta las tiendas con su dueño, y cada dueño agrega a su personal en **Equipo**.
+- **Tasa BCV:** el servicio `tasa` la trae sola cada 30 minutos desde [DolarApi](https://dolarapi.com/docs/venezuela/) (tasa oficial del BCV). `cf logs tasa` debe mostrar «tasa … guardada» o «sin cambios».
+  - Si la fuente falla, la tienda sigue con la última tasa guardada y el log dice «AVISO tasa BCV».
+  - Si la tasa nueva se aleja más de un 25 % de la anterior, no se guarda y también avisa.
+  - Para corregirla a mano: `cf exec api python -m app.manage tasa 36,54`. La tasa manual de ese día manda sobre la automática.
+
+### Demo para presentar (opcional)
+
+Para mostrar CuadreFly antes de conectar R4, carga las dos tiendas de ejemplo con sus fotos:
+
+```bash
+cf exec api python -m app.seed
+```
+
+- Crea La Esquina y Brasa y Pan con sus menús y fotos, y los usuarios de prueba. La contraseña de esos usuarios es tu `SEED_PASSWORD` de `.env.prod`, no la del ejemplo.
+- En producción las dos tiendas cobran **por WhatsApp**: el simulador de Pago Móvil solo existe en la laptop.
+- Se abren en `https://laesquina.<tu dominio>` y `https://brasaypan.<tu dominio>`, y la página de venta en `https://<tu dominio>`.
+- Volver a correrlo deja esas dos tiendas como nuevas. Cuando ya no las necesites, suspéndelas desde `/panel/admin`.
 
 ## 5. R4 Conecta
 
@@ -169,6 +186,6 @@ Con el archivo hosts también sirve cualquier dominio de prueba (`127.0.0.1 tien
 
 ## Pendiente antes de abrir a clientes
 
-- Tasa BCV automática desde R4 (`/MBbcv`) en lugar de `manage tasa`.
+- Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).
 - Credenciales reales de R4 y confirmar los nombres de campo del aviso con la guía R4 Conecta v3.1 (`api/app/r4/adapter.py`).
 - Copias fuera del servidor (paso 7) y un aviso si el servidor se cae (por ejemplo, un monitor gratuito contra `https://cuadrefly.app/api/health`).

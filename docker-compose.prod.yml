@@ -63,6 +63,17 @@ services:
       timeout: 5s
       retries: 3
 
+  # Tasa BCV oficial desde DolarApi cada 30 minutos (app/bcv.py). Si falla, la tienda sigue con la
+  # última tasa guardada y en los logs queda «AVISO tasa BCV»; se corrige con «manage tasa».
+  tasa:
+    build: ./api
+    restart: unless-stopped
+    environment: *api-env
+    command: python -m app.manage tasa-auto --cada 30
+    depends_on:
+      api:
+        condition: service_healthy # que las migraciones ya hayan corrido
+
   web:
     build:
       context: ./web

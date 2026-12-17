@@ -40,6 +40,21 @@ services:
       redis:
         condition: service_started
 
+  # Tasa BCV oficial desde DolarApi cada hora (app/bcv.py). Una cargada a mano con «manage tasa» manda.
+  tasa:
+    build: ./api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://cuadrefly:cuadrefly@db:5432/cuadrefly
+    command: python -m app.manage tasa-auto --cada 60
+    volumes:
+      - ./api:/app
+    restart: unless-stopped
+    depends_on:
+      - api
+
   web:
     image: node:22-alpine
     working_dir: /app
