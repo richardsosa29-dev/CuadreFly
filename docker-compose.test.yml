@@ -1,0 +1,123 @@
+# Ambiente de pruebas: una copia aislada de CuadreFly, compilada como en producción (nginx + API con
+# 2 procesos), con su propia base de datos que se borra al apagarla. No toca la demo ni producción.
+#
+#   docker compose -f docker-compose.test.yml up -d --build
+#   docker compose -f docker-compose.test.yml exec api python -m app.seed
+#   → http://localhost:8090
+#   docker compose -f docker-compose.test.yml down -v     # apagar y borrar todo
+#
+# Pruebas automáticas (ver docs/PRUEBAS.md, sección «Pruebas automáticas»):
+#   docker compose -f docker-compose.test.yml run --rm api-tests     # API y seguridad (pytest)
+#   docker compose -f docker-compose.test.yml run --rm e2e           # de punta a punta (Playwright)
+#   docker compose -f docker-compose.test.yml run --rm carga         # carga (k6)
+#
+# Usa el modo de desarrollo de la API (simulador de R4 y claves de ejemplo) porque las pruebas pagan
+# con el banco simulado. Las cookies van sin «Secure» porque aquí no hay HTTPS.
+
+name: cuadrefly-test
+
+x-api-env: &api-env
+  APP_ENV: development
+  DATABASE_URL: postgresql+psycopg://cuadrefly:cuadrefly@db:5432/cuadrefly
+  REDIS_URL: redis://redis:6379/0
+  R4_MODE: simulator
+  SEED_PASSWORD: demo-cuadre-2026
+  # Las pruebas de carga llegan todas desde la misma IP (nginx): sin esto, el límite de ingresos
+  # por IP las frenaría. El límite por correo sigue igual.
+  LOGIN_TRIES_PER_IP: "100000"
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cuadrefly
+      POSTGRES_PASSWORD: cuadrefly
+      POSTGRES_DB: cuadrefly
+    # La base vive en memoria: rápida y desechable.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cuadrefly"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  api:
+    build: ./api
+    environment: *api-env
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+    tmpfs:
+      - /app/media
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Las pruebas abren la app como http://web (nombre del servicio). Desde tu computadora
+        # se usa http://localhost:8090, que también cuenta como de la plataforma.
+        VITE_ROOT_DOMAIN: web
+    ports:
+      - "127.0.0.1:8090:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # --- Corredores de pruebas (solo arrancan con «run») ----------------------------------------
+
+  api-tests:
+    profiles: ["pruebas"]
+    build:
+      context: ./api
+      dockerfile: Dockerfile.tests
+    environment:
+      <<: *api-env
+      BASE_URL: http://web
+    command: pytest -q tests
+    depends_on:
+      web:
+        condition: service_started
+
+  e2e:
+    profiles: ["pruebas"]
+    image: mcr.microsoft.com/playwright:v1.49.1-noble
+    working_dir: /e2e
+    environment:
+      BASE_URL: http://web
+      SEED_PASSWORD: demo-cuadre-2026
+      CI: "1"
+    volumes:
+      - ./e2e:/e2e
+      - e2e_node_modules:/e2e/node_modules
+    command: sh -c "npm ci --no-audit --no-fund && npx playwright test"
+    ipc: host
+    depends_on:
+      web:
+        condition: service_started
+
+  carga:
+    profiles: ["pruebas"]
+    image: grafana/k6:0.55.0
+    environment:
+      BASE_URL: http://web
+    volumes:
+      - ./load:/load
+    command: run /load/tienda.js
+    depends_on:
+      web:
+        condition: service_started
+
+volumes:
+  e2e_node_modules:
