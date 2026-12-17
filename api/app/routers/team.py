@@ -21,7 +21,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
 from ..models import AuditEvent, Membership, User
-from ..security import hash_password, temp_password
+from ..security import revoke_user_sessions, set_temp_password, temp_password
 from ..tenancy import MANAGERS, PanelTenant, TenantContext
 
 router = APIRouter(prefix="/api/panel/{slug}/team", tags=["equipo"])
@@ -186,12 +186,8 @@ async def add_member(ctx: PanelTenant, data: MemberIn, response: Response) -> Me
             raise HTTPException(status.HTTP_409_CONFLICT, "Esa persona ya está en el equipo.")
     else:
         password = temp_password()
-        user = User(
-            email=data.email,
-            full_name=data.full_name,
-            password_hash=hash_password(password),
-            must_change_password=True,
-        )
+        user = User(email=data.email, full_name=data.full_name, password_hash="")
+        set_temp_password(user, password)
         ctx.session.add(user)
         await ctx.session.flush()
 
@@ -238,10 +234,10 @@ async def reset_password(ctx: PanelTenant, member_id: uuid.UUID, response: Respo
             "Esta persona también trabaja en otro comercio: su contraseña solo la cambia ella o soporte de CuadreFly.",
         )
     password = temp_password()
-    m.user.password_hash = hash_password(password)
-    m.user.must_change_password = True
+    set_temp_password(m.user, password)
     _audit(ctx, "team.password_reset", {"email": m.user.email})
     await ctx.session.commit()
+    await revoke_user_sessions(m.user_id)  # la contraseña anterior y sus sesiones dejan de servir
     return PasswordReset(temp_password=password)
 
 
@@ -253,6 +249,10 @@ async def remove_member(ctx: PanelTenant, member_id: uuid.UUID) -> Response:
     if m.role == "owner" and await _owners(ctx) <= 1:
         raise HTTPException(status.HTTP_409_CONFLICT, "La tienda necesita al menos un dueño.")
     _audit(ctx, "team.removed", {"email": m.user.email, "role": m.role})
+    user_id = m.user_id
     await ctx.session.delete(m)
     await ctx.session.commit()
+    # Su acceso a esta tienda ya se perdió con la membresía; si no le queda ninguna, se cierran sus sesiones.
+    if not await _other_store_users(ctx, [user_id]):
+        await revoke_user_sessions(user_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

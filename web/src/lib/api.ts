@@ -10,41 +10,32 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_KEY = 'cf.panel.token'
+/**
+ * La sesión del panel vive en una cookie HttpOnly que pone la API (el JavaScript no la ve ni la
+ * guarda). Si una llamada del panel responde 401, la sesión venció o se cerró en otro lado: se
+ * avisa con este evento para volver a la pantalla de ingreso.
+ */
+export const SESSION_EXPIRED = 'cf:session-expired'
 
-export const session = {
-  get token(): string | null {
-    try {
-      return localStorage.getItem(TOKEN_KEY)
-    } catch {
-      return null
-    }
-  },
-  set(token: string | null) {
-    try {
-      if (token) localStorage.setItem(TOKEN_KEY, token)
-      else localStorage.removeItem(TOKEN_KEY)
-    } catch {
-      /* almacenamiento bloqueado: la sesión dura solo esta pestaña */
-    }
-  },
-}
-
+/** `auth`: llamada del panel; un 401 cierra la sesión en pantalla. */
 export async function api<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const headers = new Headers(init.headers)
   // Con FormData (subir imágenes) el navegador pone el Content-Type con su separador.
   if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  if (init.auth && session.token) headers.set('Authorization', `Bearer ${session.token}`)
+  // Prueba de que la llamada sale de esta app (la API la exige al cambiar algo: protección CSRF).
+  headers.set('X-Requested-With', 'cuadrefly')
+  const { auth, ...rest } = init
 
   let res: Response
   try {
-    res = await fetch(path, { ...init, headers })
+    res = await fetch(path, { ...rest, headers, credentials: 'same-origin' })
   } catch {
     throw new ApiError(0, 'Sin conexión. Revisa tus datos o el wifi y vuelve a intentar.')
   }
   if (!res.ok) {
+    if (auth && res.status === 401) window.dispatchEvent(new Event(SESSION_EXPIRED))
     let detail = 'Algo salió mal. Intenta de nuevo.'
     let problems: Problem[] = []
     try {

@@ -120,6 +120,8 @@ class User(Timestamps, Base):
     totp_secret: Mapped[str | None] = mapped_column(String(64))
     # Cuenta creada con contraseña temporal: debe cambiarla al entrar.
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Hasta cuándo sirve la contraseña temporal (None: la contraseña es propia y no vence).
+    temp_password_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", lazy="selectin")
 

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { api, ApiError, session } from '../lib/api'
+import { api, ApiError, SESSION_EXPIRED } from '../lib/api'
 import { onColor } from '../lib/format'
 import type { Me } from '../lib/types'
 import CashPanel from './CashPanel'
@@ -44,22 +44,32 @@ function usePanelTheme() {
 export default function PanelApp() {
   usePanelTheme()
   const [me, setMe] = useState<Me | null>(null)
-  const [checking, setChecking] = useState(Boolean(session.token))
+  const [checking, setChecking] = useState(true)
 
   useEffect(() => {
-    if (!session.token) return
-    api<Me>('/api/auth/me', { auth: true })
+    // Antes el token se guardaba en el navegador: se borra lo que haya quedado.
+    try {
+      localStorage.removeItem('cf.panel.token')
+    } catch {
+      /* almacenamiento bloqueado */
+    }
+    // La cookie de sesión no se puede leer desde aquí: se pregunta a la API quién es.
+    api<Me>('/api/auth/me')
       .then(setMe)
-      .catch(() => session.set(null))
+      .catch(() => setMe(null))
       .finally(() => setChecking(false))
+    const expired = () => setMe(null)
+    window.addEventListener(SESSION_EXPIRED, expired)
+    return () => window.removeEventListener(SESSION_EXPIRED, expired)
   }, [])
 
   if (checking) return <main className="panel-shell" aria-busy="true" />
   if (!me) return <Login onLogin={setMe} />
 
   const logout = () => {
-    session.set(null)
     setMe(null)
+    // Cierra la sesión en el servidor y borra la cookie; si falla la red, vence sola.
+    void api('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
   }
 
   if (me.must_change_password) return <ChangePassword me={me} onDone={setMe} onLogout={logout} />
@@ -113,11 +123,10 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     setBusy(true)
     setError(null)
     try {
-      const res = await api<{ access_token: string; me: Me }>('/api/auth/login', {
+      const res = await api<{ me: Me }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       })
-      session.set(res.access_token)
       onLogin(res.me)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No pudimos entrar.')

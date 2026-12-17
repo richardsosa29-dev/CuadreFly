@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_session
 from ..models import AuditEvent, BusinessHours, Membership, Order, Product, Tenant, User
 from ..orders import normalize_phone
-from ..security import CurrentUser, hash_password
+from ..security import CurrentUser, set_temp_password
 from ..security import temp_password as new_temp_password
 
 router = APIRouter(prefix="/api/admin", tags=["superadmin"])
@@ -188,12 +188,8 @@ async def create_tenant(
     temp_password: str | None = None
     if owner is None:
         temp_password = new_temp_password()
-        owner = User(
-            email=data.owner_email,
-            full_name=data.owner_name,
-            password_hash=hash_password(temp_password),
-            must_change_password=True,
-        )
+        owner = User(email=data.owner_email, full_name=data.owner_name, password_hash="")
+        set_temp_password(owner, temp_password)
         session.add(owner)
         await session.flush()
     session.add(Membership(tenant_id=tenant.id, user_id=owner.id, role="owner"))

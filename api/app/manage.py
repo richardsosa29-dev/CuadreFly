@@ -22,7 +22,7 @@ from sqlalchemy import select
 from .db import SessionLocal
 from .hours import TZ
 from .models import ExchangeRate, User
-from .security import hash_password
+from .security import set_temp_password
 
 
 async def crear_admin(email: str, name: str) -> None:
@@ -36,8 +36,7 @@ async def crear_admin(email: str, name: str) -> None:
             user = User(email=email, full_name=name.strip(), password_hash="")
             session.add(user)
         user.is_superadmin = True
-        user.password_hash = hash_password(password)
-        user.must_change_password = True
+        set_temp_password(user, password)
         await session.commit()
     print(f"Superadmin listo: {email}")
     print(f"Contraseña temporal (se muestra una sola vez): {password}")
