@@ -213,6 +213,38 @@ Con F12 → Ctrl+Shift+M prueba iPhone SE (375), un Android angosto (360) y una 
 - **Teclado:** en la tienda llega a un plato con Tab y ábrelo con Enter. Tab da la vuelta dentro de la ficha; Escape la cierra y vuelves al plato.
 - **Menos movimiento:** en Windows, Configuración → Accesibilidad → Efectos visuales → apaga «Efectos de animación». Las animaciones desaparecen.
 
+## 6b. Pruebas automáticas
+
+Corren en un **ambiente de pruebas aislado** (`docker-compose.test.yml`): la app compilada como en producción, con su propia base de datos en memoria. No toca la demo ni producción. Se abre en http://localhost:8090.
+
+```powershell
+docker compose -f docker-compose.test.yml up -d --build
+docker compose -f docker-compose.test.yml exec api python -m app.seed
+```
+
+| Qué | Comando | Qué revisa |
+| --- | --- | --- |
+| API y seguridad (pytest, 32 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, equipo, contacto y Google |
+| De punta a punta (Playwright, 16 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
+| Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más |
+
+- Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.
+- La prueba de carga crea pedidos en La Esquina (abre de 7:00 a 23:00). Fuera de ese horario los pedidos se rechazan por estar cerrada.
+- Para apagar el ambiente y borrar sus datos: `docker compose -f docker-compose.test.yml down -v`.
+
+### Resultado de la prueba de carga (18 de diciembre de 2026)
+
+En la laptop de desarrollo (Docker Desktop, API con 2 procesos), cada cliente virtual se comporta como una persona: abre la tienda, mira un plato, a veces cotiza y a veces pide, con pausas de lectura.
+
+| Clientes a la vez | Peticiones por segundo | Errores | 95 % de las respuestas en | Pedidos creados |
+| --- | --- | --- | --- | --- |
+| 300 | 55 | 0 % | 42 ms | 453 de 453 |
+| 1.000 | 163 | 0 % | 1,27 s | 1.293 de 1.293 |
+
+- Hasta unos **500–700 clientes a la vez** la app responde rápido (menos de 1 s). Con 1.000 no falla, pero se pone lenta.
+- Como referencia, un restaurante con mucho movimiento tiene 20–50 clientes mirando su tienda al mismo tiempo en hora pico: el servidor recomendado (2 vCPU, 4 GB) alcanza para decenas de restaurantes.
+- Para crecer: subir los procesos de la API (`--workers`) y la memoria del servidor, en ese orden. Hay que repetir la prueba en el servidor real, porque la laptop no es igual.
+
 ## 7. Problemas comunes
 
 | Pasa esto | Haz esto |

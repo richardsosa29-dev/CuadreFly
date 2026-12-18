@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
 import type { Me, TenantRow, TenantStatus } from '../lib/types'
 import PanelHeader from '../panel/PanelHeader'
+import AdminContacts from './AdminContacts'
 import AdminDomains from './AdminDomains'
 import CreateTenantForm from './CreateTenantForm'
 
@@ -102,6 +103,8 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
               onCancel={() => setCreating(false)}
             />
           )}
+
+          <AdminContacts />
 
           <AdminDomains
             onChange={(d) =>

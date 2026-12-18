@@ -470,13 +470,42 @@ function Faq() {
 /* --- Contacto ------------------------------------------------------------ */
 
 function Contact() {
-  const [name, setName] = useState('')
-  const [biz, setBiz] = useState('')
-  const [city, setCity] = useState('')
+  const [form, setForm] = useState({ name: '', business: '', phone: '', city: '', email: '', message: '', website: '' })
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const lines = [HELLO, name && `Me llamo ${name.trim()}.`, biz && `Mi negocio: ${biz.trim()}.`, city && `Ciudad: ${city.trim()}.`]
+    setError(null)
+    setState('sending')
+    try {
+      const res = await fetch('/api/public/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'cuadrefly' },
+        body: JSON.stringify(form),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        const detail = Array.isArray(body?.detail)
+          ? String(body.detail[0]?.msg ?? '').replace(/^Value error, /, '')
+          : body?.detail
+        throw new Error(detail || 'No pudimos enviar tus datos. Intenta de nuevo o escríbenos por WhatsApp.')
+      }
+      setState('sent')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No pudimos enviar tus datos.')
+      setState('idle')
+    }
+  }
+
+  const whatsapp = () => {
+    const lines = [
+      HELLO,
+      form.name && `Me llamo ${form.name.trim()}.`,
+      form.business && `Mi negocio: ${form.business.trim()}.`,
+      form.city && `Ciudad: ${form.city.trim()}.`,
+    ]
     window.open(waLink(lines.filter(Boolean).join(' ')), '_blank', 'noopener,noreferrer')
   }
 
@@ -486,28 +515,90 @@ function Contact() {
         <div className="lp-contact lp-reveal">
           <div className="lp-contact-copy">
             <h2>¿Listo para vender con tu propia tienda?</h2>
-            <p>Déjanos tus datos y seguimos la conversación por WhatsApp. Te respondemos en horario laboral.</p>
+            <p>Déjanos tus datos y te escribimos por WhatsApp en horario laboral, normalmente el mismo día.</p>
+            <ul className="lp-contact-points">
+              <li>Te mostramos la tienda funcionando con tu menú.</li>
+              <li>Sin compromiso y sin comisión por venta.</li>
+            </ul>
           </div>
-          <form className="lp-form" onSubmit={submit}>
-            <label>
-              Tu nombre
-              <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
-            </label>
-            <label>
-              Nombre del restaurante
-              <input value={biz} onChange={(e) => setBiz(e.target.value)} autoComplete="organization" required />
-            </label>
-            <label>
-              <span>
-                Ciudad <span className="lp-opt">(opcional)</span>
-              </span>
-              <input value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" />
-            </label>
-            <button className="lp-btn lp-btn-white lp-btn-lg" type="submit">
-              <WhatsIcon />
-              Enviar por WhatsApp
-            </button>
-          </form>
+          {state === 'sent' ? (
+            <div className="lp-form lp-form-done" role="status">
+              <h3>¡Listo, {form.name.split(' ')[0] || 'gracias'}!</h3>
+              <p>Recibimos los datos de {form.business || 'tu negocio'}. Te escribimos pronto al {form.phone}.</p>
+              <button type="button" className="lp-btn lp-btn-white lp-btn-lg" onClick={whatsapp}>
+                <WhatsIcon />
+                Escribir ya por WhatsApp
+              </button>
+            </div>
+          ) : (
+            <form className="lp-form" onSubmit={submit}>
+              <div className="lp-form-pair">
+                <label>
+                  Tu nombre
+                  <input value={form.name} onChange={set('name')} autoComplete="name" required minLength={2} maxLength={120} />
+                </label>
+                <label>
+                  Nombre del restaurante
+                  <input
+                    value={form.business}
+                    onChange={set('business')}
+                    autoComplete="organization"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                  />
+                </label>
+              </div>
+              <div className="lp-form-pair">
+                <label>
+                  Tu WhatsApp
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    value={form.phone}
+                    onChange={set('phone')}
+                    autoComplete="tel"
+                    placeholder="0412-555-1234"
+                    required
+                  />
+                </label>
+                <label>
+                  <span>
+                    Ciudad <span className="lp-opt">(opcional)</span>
+                  </span>
+                  <input value={form.city} onChange={set('city')} autoComplete="address-level2" maxLength={80} />
+                </label>
+              </div>
+              <label>
+                <span>
+                  Correo <span className="lp-opt">(opcional)</span>
+                </span>
+                <input type="email" value={form.email} onChange={set('email')} autoComplete="email" maxLength={254} />
+              </label>
+              <label>
+                <span>
+                  ¿Qué te gustaría saber? <span className="lp-opt">(opcional)</span>
+                </span>
+                <textarea value={form.message} onChange={set('message')} rows={3} maxLength={1000} />
+              </label>
+              {/* Trampa para robots: las personas no la ven ni la llenan. */}
+              <label className="lp-hp" aria-hidden="true">
+                Sitio web
+                <input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} />
+              </label>
+              {error && (
+                <p className="lp-form-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="lp-btn lp-btn-white lp-btn-lg" type="submit" disabled={state === 'sending'}>
+                {state === 'sending' ? 'Enviando…' : 'Quiero que me contacten'}
+              </button>
+              <button type="button" className="lp-link-btn" onClick={whatsapp}>
+                <WhatsIcon /> Prefiero escribir por WhatsApp
+              </button>
+            </form>
+          )}
         </div>
       </div>
     </section>

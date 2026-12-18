@@ -2863,3 +2863,36 @@ body.theme-panel {
     display: none;
   }
 }
+
+/* --- Continuar con Google -------------------------------------------------- */
+
+.login-google {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.login-or::before,
+.login-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+.login-google-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+}

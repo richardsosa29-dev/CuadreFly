@@ -13,7 +13,12 @@ export async function entrar(page: Page, email: string, password = PASSWORD) {
 
 /** Agrega un plato desde la tienda: lo abre, elige lo obligatorio y pulsa «Agregar». */
 export async function agregarPlato(page: Page, nombre: string) {
-  await page.locator('.sf-grid .sf-card', { hasText: nombre }).first().click()
+  // Por el nombre exacto del plato (no por la descripción: «Agua» no debe encontrar «aguacate»).
+  await page
+    .locator('.sf-grid .sf-card')
+    .filter({ has: page.locator('.sf-card-name', { hasText: new RegExp(`^${nombre.replace(/[()]/g, '\\$&')}$`) }) })
+    .first()
+    .click()
   const sheet = page.locator('.sheet')
   await expect(sheet).toBeVisible()
   // Grupos obligatorios: la primera opción de cada uno (radio) o la primera casilla mientras el

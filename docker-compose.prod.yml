@@ -20,6 +20,7 @@ x-api-env: &api-env
   TRUSTED_IP_HEADER: ${TRUSTED_IP_HEADER:-cf-connecting-ip}
   RATE_LOCK_MINUTES: ${RATE_LOCK_MINUTES:-15}
   MEDIA_DIR: /app/media
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   ROOT_DOMAIN: ${ROOT_DOMAIN:?Falta ROOT_DOMAIN}
   # Destino del CNAME de los dominios propios (Cloudflare for SaaS). Vacío: tiendas.<ROOT_DOMAIN>
   CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-}

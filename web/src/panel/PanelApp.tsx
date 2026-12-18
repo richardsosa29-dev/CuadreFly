@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError, SESSION_EXPIRED } from '../lib/api'
 import { onColor } from '../lib/format'
@@ -94,6 +94,78 @@ export default function PanelApp() {
   )
 }
 
+type GoogleId = {
+  accounts: {
+    id: {
+      initialize: (cfg: { client_id: string; callback: (r: { credential: string }) => void; ux_mode?: string }) => void
+      renderButton: (el: HTMLElement, opts: Record<string, string | number>) => void
+    }
+  }
+}
+
+/**
+ * «Continuar con Google»: solo aparece si la API tiene GOOGLE_CLIENT_ID. Google da un token firmado
+ * que la API verifica; entra solo quien ya tiene acceso a un panel.
+ */
+function GoogleSignIn({ onLogin, onError }: { onLogin: (me: Me) => void; onError: (msg: string) => void }) {
+  const [clientId, setClientId] = useState<string | null>(null)
+  const slot = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    api<{ google_client_id: string | null }>('/api/auth/options')
+      .then((o) => setClientId(o.google_client_id))
+      .catch(() => setClientId(null))
+  }, [])
+
+  useEffect(() => {
+    if (!clientId || !slot.current) return
+    const el = slot.current
+    const render = () => {
+      const google = (window as unknown as { google?: GoogleId }).google
+      if (!google) return
+      google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async ({ credential }) => {
+          try {
+            const res = await api<{ me: Me }>('/api/auth/google', { method: 'POST', body: JSON.stringify({ credential }) })
+            onLogin(res.me)
+          } catch (err) {
+            onError(err instanceof ApiError ? err.message : 'No pudimos entrar con Google.')
+          }
+        },
+      })
+      google.accounts.id.renderButton(el, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        locale: 'es',
+        width: Math.min(360, el.clientWidth || 320),
+      })
+    }
+    const existing = document.querySelector<HTMLScriptElement>('script[data-google-gsi]')
+    if (existing) {
+      if ((window as unknown as { google?: GoogleId }).google) render()
+      else existing.addEventListener('load', render, { once: true })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.dataset.googleGsi = '1'
+    script.addEventListener('load', render, { once: true })
+    document.head.appendChild(script)
+  }, [clientId, onLogin, onError])
+
+  if (!clientId) return null
+  return (
+    <div className="login-google">
+      <span className="login-or">o</span>
+      <div ref={slot} className="login-google-btn" />
+    </div>
+  )
+}
+
 export function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
@@ -183,6 +255,7 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
         <button className="btn btn-primary big" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
+      <GoogleSignIn onLogin={onLogin} onError={setError} />
       </form>
     </main>
   )

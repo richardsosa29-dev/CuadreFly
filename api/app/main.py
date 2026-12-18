@@ -8,6 +8,7 @@ from .routers import (
     auth,
     catalog,
     checkout,
+    contact,
     dev_sim,
     domains,
     live,
@@ -43,6 +44,7 @@ app.include_router(r4_webhooks.router)
 app.include_router(store_settings.router)
 app.include_router(domains.router)
 app.include_router(team.router)
+app.include_router(contact.router)
 # Logos y portadas: archivos WebP que la API ya revisó y volvió a codificar (ver media.py).
 app.mount(URL_PREFIX, StaticFiles(directory=media_root()), name="media")
 # El simulador marca pedidos como pagados sin dinero real: solo existe en la laptop.

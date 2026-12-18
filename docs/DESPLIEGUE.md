@@ -184,6 +184,18 @@ En desarrollo se aceptan dominios `*.localhost` de tres partes o más (el navega
 
 Con el archivo hosts también sirve cualquier dominio de prueba (`127.0.0.1 tienda.test`): escríbelo en el panel, apruébalo y abre `http://tienda.test:5173/`.
 
+## 10. Continuar con Google (opcional)
+
+Permite entrar al panel con la cuenta de Google en vez de contraseña. Solo entra quien ya tiene acceso: Google no crea usuarios nuevos (los agrega el dueño en **Equipo** o el superadmin).
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto (por ejemplo «CuadreFly»).
+2. **APIs y servicios → Pantalla de consentimiento de OAuth:** tipo «Externo», nombre «CuadreFly», tu correo de soporte. Publícala.
+3. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web.** En «Orígenes de JavaScript autorizados» agrega `https://cuadrefly.app` (tu dominio raíz; el panel vive ahí). Para probar en la laptop agrega también `http://localhost:5173`.
+4. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`) en `.env.prod` como `GOOGLE_CLIENT_ID=…` y reinicia: `cf up -d`.
+5. En `/panel` aparece «Continuar con Google» debajo de «Entrar».
+
+El ID de cliente no es secreto (va en la página), pero sin él la API no acepta ingresos con Google. La API verifica cada token con las llaves públicas de Google: firma, que sea para tu app, que no haya vencido y que el correo esté verificado.
+
 ## Pendiente antes de abrir a clientes
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).

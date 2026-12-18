@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     # Vacío: tiendas.<root_domain>.
     custom_domain_target: str | None = None
 
+    # «Continuar con Google»: ID de cliente OAuth (Google Cloud → Credenciales → ID de cliente web).
+    # Vacío: el botón no aparece.
+    google_client_id: str | None = None
+
+    # Zona de contacto de la página de venta: solicitudes por IP por hora.
+    contact_tries_per_hour: int = 5
+
     # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
     login_tries_per_email: int = 5
     login_tries_per_ip: int = 30

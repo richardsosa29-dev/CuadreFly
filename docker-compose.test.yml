@@ -25,6 +25,7 @@ x-api-env: &api-env
   # Las pruebas de carga llegan todas desde la misma IP (nginx): sin esto, el límite de ingresos
   # por IP las frenaría. El límite por correo sigue igual.
   LOGIN_TRIES_PER_IP: "100000"
+  CONTACT_TRIES_PER_HOUR: "100000"
 
 services:
   db:

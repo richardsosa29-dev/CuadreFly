@@ -1,6 +1,7 @@
 """Ingreso al panel (dueño, personal y superadmin). La sesión va en una cookie HttpOnly: ver security.py."""
 
 import hashlib
+import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import ratelimit
 from ..config import settings
 from ..db import get_session
+from ..google_auth import GoogleTokenError, verified_email
 from ..models import User
 from ..security import (
     PASSWORD_MIN,
@@ -114,6 +116,53 @@ async def login(
             "Tu contraseña temporal venció. Pide una nueva a quien te dio acceso.",
         )
     await ratelimit.clear(email_key)
+    set_session_cookie(response, await create_session(user.id))
+    response.headers["Cache-Control"] = "no-store"
+    return LoginOut(me=_me(user))
+
+
+class AuthOptions(BaseModel):
+    google_client_id: str | None
+
+
+@router.get("/options", response_model=AuthOptions)
+async def auth_options() -> AuthOptions:
+    """Qué formas de entrar ofrece la pantalla de ingreso."""
+    return AuthOptions(google_client_id=settings.google_client_id or None)
+
+
+class GoogleIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=4096)
+
+
+@router.post("/google", response_model=LoginOut)
+async def login_google(
+    data: GoogleIn, request: Request, response: Response, session: Annotated[AsyncSession, Depends(get_session)]
+) -> LoginOut:
+    if request.headers.get("x-requested-with") != "cuadrefly":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solicitud no válida. Recarga la página e intenta de nuevo.")
+    if not settings.google_client_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El ingreso con Google no está activo.")
+    ip_key = f"login:ip:{ratelimit.client_ip(request)}"
+    if await ratelimit.current(ip_key) >= settings.login_tries_per_ip:
+        raise _TOO_MANY
+    try:
+        email = await verified_email(data.credential)
+    except GoogleTokenError:
+        await ratelimit.count(ip_key, LOGIN_WINDOW_SECONDS)
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google no confirmó tu cuenta. Intenta de nuevo.") from None
+    user = (await session.execute(select(User).where(func.lower(User.email) == email))).scalar_one_or_none()
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            f"{email} no tiene acceso a ningún panel. Pide al dueño del restaurante que te agregue en Equipo.",
+        )
+    if user.must_change_password:
+        # Entró con Google: la contraseña temporal deja de servir y no hace falta cambiarla.
+        user.password_hash = hash_password(secrets.token_urlsafe(32))
+        user.must_change_password = False
+        user.temp_password_expires_at = None
+        await session.commit()
     set_session_cookie(response, await create_session(user.id))
     response.headers["Cache-Control"] = "no-store"
     return LoginOut(me=_me(user))

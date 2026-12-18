@@ -151,6 +151,22 @@ class ExchangeRate(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ContactRequest(Base):
+    """Solicitudes de la zona de contacto de la página de venta. Las atiende el equipo de CuadreFly."""
+
+    __tablename__ = "contact_requests"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(String(120))
+    business: Mapped[str] = mapped_column(String(120))
+    city: Mapped[str | None] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(20))  # 58412…
+    email: Mapped[str | None] = mapped_column(String(254))
+    message: Mapped[str | None] = mapped_column(String(1000))
+    status: Mapped[str] = mapped_column(String(20), default="new", server_default="new")  # new | done
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class AuditEvent(Base):
     """Accesos de soporte, cambios de plan, reembolsos y pagos a terceros."""
 
