@@ -94,7 +94,7 @@ Hazlo en vista de teléfono.
 4. **Categorías:** baja por el menú. La barra de categorías se queda fija arriba y se pinta la categoría que estás viendo. Toca «Bebidas»: baja directo a esa sección.
 5. **Precios:** cada plato muestra su precio en dólares y en bolívares. Cambia a **Pick-up**: arriba dice en cuánto está listo.
 6. **Agregar:** toca «Reina pepiada». Elige la masa (obligatoria) y un extra. Pulsa **Agregar**: abajo aparece «Ver pedido · 1 producto».
-7. Agrega algo más hasta pasar de $5 (el pedido mínimo). Pulsa **Ver carrito**.
+7. Agrega algo más hasta pasar de $5 (el pedido mínimo). Pulsa **Ver pedido**.
 8. **Carrito:** cambia cantidades con − y +. Prueba el cupón `BIENVENIDO` (10 % desde $5). La barra de delivery gratis se llena según el total.
 9. Pulsa **Continuar**. Elige **Delivery** y una zona, escribe dirección, nombre, teléfono y cédula, y elige **Pago Móvil**.
 10. **Pago:** ves el monto exacto en Bs en una tarjeta oscura y el tiempo que queda con la tasa congelada (15 minutos). Pulsa **«Demo: simular el Pago Móvil desde el banco»**. En segundos dice que está pagado.
@@ -115,7 +115,7 @@ Límite contra pedidos falsos:
 2. Agrega una «Clásica»: elige el punto de la carne y el acompañante.
 3. En el carrito prueba el cupón `DELIVERYGRATIS` (desde $15).
 4. Continúa y envía el pedido: se abre WhatsApp con el pedido escrito. El pago se coordina por ese chat.
-5. Los lunes Brasa y Pan está cerrada: la franja de arriba dice cuándo abre y se puede programar el pedido.
+5. Los lunes Brasa y Pan está cerrada: bajo el nombre dice cuándo abre y se puede programar el pedido.
 
 ### 5.4 Cocina (cocina@laesquina.test)
 
