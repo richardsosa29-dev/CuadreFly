@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { agregarPlato, entrar } from './ayuda'
+import { agregarPlato, entrar, telefono } from './ayuda'
 
 test.describe('Panel del restaurante', () => {
   test('la cocina recibe un pedido pagado y lo prepara', async ({ browser }) => {
@@ -12,7 +12,7 @@ test.describe('Panel del restaurante', () => {
     await cliente.getByRole('button', { name: /Continuar/ }).click()
     await cliente.getByRole('button', { name: 'Pick-up' }).first().click()
     await cliente.getByLabel('Nombre y apellido').fill('Pedido Para Cocina')
-    await cliente.getByLabel('Teléfono', { exact: true }).fill('0412-555-0000')
+    await cliente.getByLabel('Teléfono', { exact: true }).fill(telefono())
     await cliente.locator('.choice-featured input[type=radio]').check()
     await cliente.getByPlaceholder('V-12345678').fill('V-20000000')
     await cliente.locator('.bottom-action button').click()

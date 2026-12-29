@@ -105,6 +105,10 @@ Prueba también:
 - Al final de la página, el pie oscuro muestra la dirección, el horario, el contacto, los pagos y la tasa BCV.
 - En la computadora (sin vista de teléfono), el menú se ve en 4 columnas y la portada muestra el logo grande a la derecha.
 
+Límite contra pedidos falsos:
+- Con el mismo teléfono envía 3 pedidos por WhatsApp sin que el restaurante los atienda. El cuarto avisa que ya tienes 3 esperando respuesta, y el carrito no se pierde.
+- En el panel pasa uno a **En preparación**: ese teléfono puede pedir otra vez.
+
 ### 5.3 Cliente: comprar en Brasa y Pan (cobro por WhatsApp)
 
 1. Abre http://localhost:5173/t/brasaypan: todo sale en verde, el color de esa tienda.
@@ -229,9 +233,9 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
-| API y seguridad (pytest, 42 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, equipo, contacto y Google |
-| De punta a punta (Playwright, 18 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
-| Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más |
+| API y seguridad (pytest, 49 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto y Google |
+| De punta a punta (Playwright, 20 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
+| Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más; con `-e RAPIDA=1` dura un minuto |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.
 - La prueba de carga crea pedidos en La Esquina (abre de 7:00 a 23:00). Fuera de ese horario los pedidos se rechazan por estar cerrada.
@@ -260,6 +264,7 @@ En la laptop de desarrollo (Docker Desktop, API con 2 procesos), cada cliente vi
 | Los platos salen sin foto | Corre de nuevo el seed (paso 3) |
 | Quiero empezar de cero | `docker compose exec api python -m app.seed` |
 | `port is already allocated` en el 8010 | Otro proyecto usa ese puerto: pon `API_PORT=8011` en `.env` y repite `docker compose up -d` |
+| Al pedir dice «demasiados pedidos desde tu conexión» | En la demo todos cuentan como una sola conexión (10 pedidos en 10 minutos). Espera, o borra los contadores con `docker compose exec redis redis-cli FLUSHDB` (cierra las sesiones abiertas) |
 | Algo se ve raro después de actualizar el código | Ctrl+Shift+R; si sigue, `docker compose restart api web` |
 | `pedidos.laesquina.localhost` no abre | El dominio tiene que estar aprobado por el superadmin (5.8) |
 

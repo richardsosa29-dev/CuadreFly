@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const byte = () => 1 + Math.floor(Math.random() * 254)
+const ip = `100.${byte()}.${byte()}.${byte()}`
+
 /**
  * Corren contra el ambiente de pruebas (docker-compose.test.yml), que compila la app como en
  * producción. El cliente compra desde un teléfono (Android y iPhone); el panel se usa en computadora.
@@ -15,6 +18,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.BASE_URL ?? 'http://localhost:8090',
     locale: 'es-VE',
+    // Cada corrida simula una conexión distinta: así no choca con el límite de pedidos de la anterior.
+    extraHTTPHeaders: { 'CF-Connecting-IP': ip },
     timezoneId: 'America/Caracas',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

@@ -6,6 +6,7 @@
 //
 //   docker compose -f docker-compose.test.yml --profile pruebas run --rm carga
 //   docker compose -f docker-compose.test.yml --profile pruebas run --rm -e PICO=600 carga   # más usuarios
+//   … run --rm -e RAPIDA=1 carga        # un minuto, para revisar un cambio
 //
 // Umbrales (si se pasan, k6 termina con error): menos de 1 % de fallas y el 95 % de las respuestas
 // en menos de 1 segundo.
@@ -27,7 +28,11 @@ export const options = {
     clientes: {
       executor: 'ramping-vus',
       startVUs: 0,
-      stages: [
+      stages: __ENV.RAPIDA ? [
+        { duration: '15s', target: PICO },
+        { duration: '40s', target: PICO },
+        { duration: '5s', target: 0 },
+      ] : [
         { duration: '30s', target: Math.round(PICO / 6) },
         { duration: '1m', target: Math.round(PICO / 3) },
         { duration: '1m', target: Math.round((PICO * 2) / 3) },
@@ -105,12 +110,13 @@ export default function (menus) {
     group('enviar el pedido', () => {
       const body = {
         ...draft,
-        customer: { name: 'Cliente de carga', phone: '0412-555-1234' },
+        customer: { name: 'Cliente de carga', phone: `0412-${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}` },
         payment_method: 'efectivo_usd',
         send_via: 'whatsapp',
       }
       const res = http.post(`${BASE}/api/public/stores/${slug}/orders`, JSON.stringify(body), {
-        headers: HEADERS,
+        // Cada usuario virtual tiene su propia conexión, como en la vida real.
+        headers: { ...HEADERS, 'CF-Connecting-IP': `100.64.${__VU >> 8}.${__VU & 255}` },
         tags: { name: 'crear pedido' },
       })
       const ok = check(res, { 'pedido 201': (r) => r.status === 201 })

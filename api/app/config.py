@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     # Zona de contacto de la página de venta: solicitudes por IP por hora.
     contact_tries_per_hour: int = 5
 
+    # Freno a pedidos falsos, por tienda (order_limits.py). El de la IP es holgado: las operadoras
+    # móviles sacan a muchos clientes por la misma.
+    orders_waiting_per_phone: int = 3
+    orders_per_phone_hour: int = 5
+    orders_per_ip_10min: int = 10
+    orders_per_ip_hour: int = 30
+
     # Ingreso al panel: intentos fallidos por correo y por IP en 15 minutos.
     login_tries_per_email: int = 5
     login_tries_per_ip: int = 30

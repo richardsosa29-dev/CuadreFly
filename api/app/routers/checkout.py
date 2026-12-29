@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 
-from .. import events
+from .. import events, order_limits
 from ..config import settings
 from ..hours import TZ, format_when
 from ..models import DeliveryZone, Order, Payment, R4Credentials
@@ -151,7 +151,7 @@ async def slots(ctx: PublicTenant) -> list[SlotOut]:
 
 
 @router.post("/orders", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
-async def place_order(ctx: PublicTenant, data: OrderCreate) -> OrderOut:
+async def place_order(ctx: PublicTenant, data: OrderCreate, request: Request) -> OrderOut:
     q = await quote(ctx, data)
     if q.problems:
         raise HTTPException(
@@ -171,6 +171,7 @@ async def place_order(ctx: PublicTenant, data: OrderCreate) -> OrderOut:
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
                 "Escribe la cédula de quien paga: con ella confirmamos tu pago solos.",
             )
+    await order_limits.check(ctx, data.customer.phone, client_ip(request))
     channel = "web" if data.send_via == "pasarela" else "whatsapp"
     order = await create_order(ctx, data, q, channel=channel)
     await ctx.session.commit()

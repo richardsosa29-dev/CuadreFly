@@ -2,6 +2,9 @@ import { expect, type Page } from '@playwright/test'
 
 export const PASSWORD = process.env.SEED_PASSWORD ?? 'demo-cuadre-2026'
 
+/** Un teléfono distinto cada vez: la tienda limita los pedidos por teléfono. */
+export const telefono = () => `0412-${String(Math.floor(Math.random() * 1e7)).padStart(7, '0')}`
+
 /** Entra al panel como lo haría una persona: escribe correo y contraseña y pulsa «Entrar». */
 export async function entrar(page: Page, email: string, password = PASSWORD) {
   await page.goto('/panel')
