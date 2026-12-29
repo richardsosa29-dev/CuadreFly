@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import TempPasswordDialog from '../admin/TempPasswordDialog'
 import { api, ApiError } from '../lib/api'
+import { EmailCodeCard } from './LoginCode'
 import { ROLE_LABELS, type Role } from './roles'
 import './settings.css'
 
@@ -122,6 +123,8 @@ export default function TeamSettings({ slug, role, storeName }: { slug: string; 
           <p className="hint">Como gerente puedes agregar y cambiar a caja y cocina. Los dueños y gerentes los maneja el dueño.</p>
         )}
       </section>
+
+      <EmailCodeCard />
 
       {secret && (
         <TempPasswordDialog

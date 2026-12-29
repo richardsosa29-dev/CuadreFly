@@ -21,6 +21,13 @@ x-api-env: &api-env
   RATE_LOCK_MINUTES: ${RATE_LOCK_MINUTES:-15}
   MEDIA_DIR: /app/media
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  LOGIN_CODE: ${LOGIN_CODE:-on}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+  MAIL_FROM: ${MAIL_FROM:-CuadreFly <no-responder@cuadrefly.app>}
   ROOT_DOMAIN: ${ROOT_DOMAIN:?Falta ROOT_DOMAIN}
   # Destino del CNAME de los dominios propios (Cloudflare for SaaS). Vacío: tiendas.<ROOT_DOMAIN>
   CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-}

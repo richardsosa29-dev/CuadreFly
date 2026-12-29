@@ -77,6 +77,8 @@ export type Me = {
   full_name: string
   is_superadmin: boolean
   must_change_password: boolean
+  /** Código por correo al entrar; «unavailable»: la plataforma no tiene correo configurado. */
+  email_code: 'required' | 'on' | 'off' | 'unavailable'
   stores: StoreAccess[]
 }
 

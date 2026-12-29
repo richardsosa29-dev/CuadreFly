@@ -6,6 +6,7 @@ temporal vencida, por ejemplo). Requieren el seed cargado.
 """
 
 import os
+import re
 import uuid
 
 import httpx
@@ -13,6 +14,7 @@ import pytest
 
 BASE_URL = os.environ.get("BASE_URL", "http://web")
 PASSWORD = os.environ["SEED_PASSWORD"]
+MAIL_URL = os.environ.get("MAIL_URL", "http://correo:8025")
 CSRF = {"X-Requested-With": "cuadrefly"}
 
 
@@ -24,7 +26,18 @@ def login(email: str, password: str = PASSWORD) -> httpx.Client:
     c = client()
     r = c.post("/api/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
+    if pending := r.json()["code"]:  # el superadmin, o quien activó el código por correo
+        r = c.post("/api/auth/login/code", json={"challenge": pending["challenge"], "code": last_code(email)})
+        assert r.status_code == 200, r.text
     return c
+
+
+def last_code(email: str) -> str:
+    """El código del último correo que recibió esa persona en el buzón de prueba."""
+    found = httpx.get(f"{MAIL_URL}/api/v1/search", params={"query": f'to:"{email}"', "limit": 1}).json()["messages"]
+    assert found, f"no llegó ningún correo a {email}"
+    text = httpx.get(f"{MAIL_URL}/api/v1/message/{found[0]['ID']}").json()["Text"]
+    return re.search(r"código es: (\d{6})", text).group(1)
 
 
 @pytest.fixture

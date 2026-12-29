@@ -26,6 +26,10 @@ x-api-env: &api-env
   # por IP las frenaría. El límite por correo sigue igual.
   LOGIN_TRIES_PER_IP: "100000"
   CONTACT_TRIES_PER_HOUR: "100000"
+  # Los correos van al buzón del ambiente: http://localhost:8026
+  SMTP_HOST: correo
+  SMTP_PORT: "1025"
+  SMTP_SECURITY: none
 
 services:
   db:
@@ -46,6 +50,12 @@ services:
   redis:
     image: redis:7-alpine
 
+  # Buzón de prueba: recibe los correos de la app y no los envía a nadie. Se lee en el navegador.
+  correo:
+    image: axllent/mailpit:v1.21.8
+    ports:
+      - "127.0.0.1:8026:8025"
+
   api:
     build: ./api
     environment: *api-env
@@ -56,6 +66,8 @@ services:
       db:
         condition: service_healthy
       redis:
+        condition: service_started
+      correo:
         condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
@@ -86,6 +98,7 @@ services:
     environment:
       <<: *api-env
       BASE_URL: http://web
+      MAIL_URL: http://correo:8025
     command: pytest -q tests
     depends_on:
       web:
@@ -97,6 +110,7 @@ services:
     working_dir: /e2e
     environment:
       BASE_URL: http://web
+      MAIL_URL: http://correo:8025
       SEED_PASSWORD: demo-cuadre-2026
       CI: "1"
     volumes:

@@ -18,6 +18,7 @@ import {
   IconStore,
   IconTeam,
 } from './icons'
+import { CodeForm, type CodeChallenge } from './LoginCode'
 import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PanelHeader from './PanelHeader'
@@ -189,17 +190,20 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<CodeChallenge | null>(null)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      const res = await api<{ me: Me }>('/api/auth/login', {
+      const res = await api<{ me: Me | null; code: CodeChallenge | null }>('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       })
-      onLogin(res.me)
+      setPassword('')
+      if (res.me) onLogin(res.me)
+      else setPending(res.code)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No pudimos entrar.')
     } finally {
@@ -226,6 +230,36 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
           </ul>
         </div>
       </section>
+      {pending ? (
+        <div className="login-card">
+          <div className="login-brand">
+            <BrandMark />
+            <span>CuadreFly</span>
+          </div>
+          <h1>Revisa tu correo</h1>
+          <CodeForm
+            pending={pending}
+            submitLabel="Entrar"
+            cancelLabel="Volver"
+            onCancel={() => setPending(null)}
+            onSubmit={async (code) => {
+              const res = await api<{ me: Me }>('/api/auth/login/code', {
+                method: 'POST',
+                body: JSON.stringify({ challenge: pending.challenge, code }),
+              })
+              onLogin(res.me)
+            }}
+            onResend={async () =>
+              setPending(
+                await api<CodeChallenge>('/api/auth/login/code/resend', {
+                  method: 'POST',
+                  body: JSON.stringify({ challenge: pending.challenge }),
+                }),
+              )
+            }
+          />
+        </div>
+      ) : (
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
           <BrandMark />
@@ -255,8 +289,9 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
         <button className="btn btn-primary big" disabled={busy}>
           {busy ? 'Entrando…' : 'Entrar'}
         </button>
-      <GoogleSignIn onLogin={onLogin} onError={setError} />
+        <GoogleSignIn onLogin={onLogin} onError={setError} />
       </form>
+      )}
     </main>
   )
 }

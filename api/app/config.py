@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,16 @@ class Settings(BaseSettings):
     # Vacío: el botón no aparece.
     google_client_id: str | None = None
 
+    # Correo saliente (código de verificación). security: starttls (587) | ssl (465) | none (buzón local).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    mail_from: str = "CuadreFly <no-responder@cuadrefly.app>"
+    # Código por correo al entrar. «off» solo a propósito, mientras no haya servicio de correo.
+    login_code: Literal["on", "off"] = "on"
+
     # Zona de contacto de la página de venta: solicitudes por IP por hora.
     contact_tries_per_hour: int = 5
 
@@ -67,6 +78,10 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.app_env == "development"
+
+    @property
+    def login_code_active(self) -> bool:
+        return self.login_code == "on" and bool(self.smtp_host)
 
     @property
     def domain_target(self) -> str:
@@ -86,6 +101,10 @@ class Settings(BaseSettings):
             problems.append("CREDENTIALS_KEY de ejemplo")
         if self.seed_password == _DEV_SEED_PASSWORD:
             problems.append("SEED_PASSWORD de ejemplo")
+        if self.login_code == "on" and not self.smtp_host:
+            problems.append("sin SMTP_HOST (el superadmin entraría sin código; para aceptarlo: LOGIN_CODE=off)")
+        if self.smtp_host and self.smtp_security == "none":
+            problems.append("SMTP_SECURITY=none (el código viajaría sin cifrar)")
         if problems:
             raise ValueError(f"APP_ENV={self.app_env} no puede arrancar con: " + "; ".join(problems))
         return self

@@ -122,6 +122,8 @@ class User(Timestamps, Base):
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Hasta cuándo sirve la contraseña temporal (None: la contraseña es propia y no vence).
     temp_password_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Pide un código por correo al entrar. Al superadmin se le pide siempre (login_codes.py).
+    email_code_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user", lazy="selectin")
 

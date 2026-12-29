@@ -196,6 +196,19 @@ Permite entrar al panel con la cuenta de Google en vez de contraseña. Solo entr
 
 El ID de cliente no es secreto (va en la página), pero sin él la API no acepta ingresos con Google. La API verifica cada token con las llaves públicas de Google: firma, que sea para tu app, que no haya vencido y que el correo esté verificado.
 
+## 11. Correo y código para entrar
+
+Después de la contraseña, el panel pide un código de 6 números que llega por correo. Es obligatorio para el superadmin; cada dueño o gerente lo activa en **Equipo**. Quien entra con Google no lo necesita: Google ya comprobó su cuenta.
+
+1. Contrata un servicio de envío con SMTP. Con pocos correos al día suele alcanzar un plan gratis; confirma el límite al registrarte.
+2. En ese servicio agrega tu dominio y copia en Cloudflare los registros DNS que te pida (SPF, DKIM y, si lo ofrece, DMARC). Sin ellos los correos caen en no deseado.
+3. Completa `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` y `MAIL_FROM` en `.env.prod`, y reinicia con `cf up -d`.
+4. Entra a `/panel` con tu superadmin y confirma que llega el código. El correo que uses en `crear-admin` tiene que ser real.
+
+- El código vence en 10 minutos y sirve una sola vez. Con 5 equivocados, esa cuenta espera 15 minutos.
+- Si el servicio de correo se cae, quien usa código no puede entrar hasta que vuelva. En una emergencia: `LOGIN_CODE=off` en `.env.prod`, `cf up -d`, y vuelve a ponerlo en `on` después.
+- Para una demo sin correo, deja `LOGIN_CODE=off`. No lo dejes así con clientes reales.
+
 ## Pendiente antes de abrir a clientes
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).

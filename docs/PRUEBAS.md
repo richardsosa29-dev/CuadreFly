@@ -57,7 +57,8 @@ Los clientes de la tienda no tienen usuario: compran sin registrarse.
 | Tienda Brasa y Pan | http://localhost:5173/t/brasaypan o http://brasaypan.localhost:5173 |
 | Panel (restaurantes y superadmin) | http://localhost:5173/panel |
 | Banco simulado (R4) | http://localhost:5173/banco |
-| Documentación de la API | http://localhost:8010/docs |
+| Documentación de la API | http://localhost:8010/docs (o el puerto de `API_PORT` en `.env`) |
+| Buzón de prueba (correos de la demo) | http://localhost:8025 |
 
 - **Ver como teléfono en la computadora:** en Chrome pulsa F12 y luego Ctrl+Shift+M; arriba elige un modelo (por ejemplo iPhone 12 Pro).
 - **En un teléfono de verdad:** enciende el túnel temporal y usa la dirección que te da:
@@ -168,6 +169,7 @@ Prueba también:
    - Agrega a `dueno@brasaypan.test` como Caja: como ya tiene cuenta, no se crea contraseña y sale «También en otro comercio». A esa persona no se le puede generar contraseña desde aquí.
    - Pulsa **Quitar** y confirma: esa persona ya no entra a La Esquina.
    - Tu propia fila (marcada «Tú») no se puede cambiar, y la tienda nunca se queda sin dueño.
+   - Al final, pulsa **Activar código por correo** y confirma el que llega a http://localhost:8025. Sal y vuelve a entrar: ahora te pide un código. Para apagarlo pide tu contraseña.
 
 ### 5.7 Dueño de Brasa y Pan (dueno@brasaypan.test)
 
@@ -181,7 +183,10 @@ Prueba también:
 
 ### 5.8 Superadmin (admin@cuadrefly.test)
 
-1. Entra con **admin@cuadrefly.test**: puede elegir cualquier tienda y ver su panel completo.
+1. Entra con **admin@cuadrefly.test**. Después de la contraseña pide un código: ábrelo en el buzón de prueba, http://localhost:8025 (ahí llegan todos los correos de la demo; ninguno sale a internet).
+   - Con un código equivocado avisa; a los 5 se bloquea 15 minutos.
+   - «Enviar otro código» anula el anterior. Un código usado o de más de 10 minutos no sirve.
+   - Ya adentro, puede elegir cualquier tienda y ver su panel completo.
 2. Pulsa **Tiendas** (o abre http://localhost:5173/panel/admin):
    - Filtra por estado (prueba, activa, suspendida).
    - **Crea una tienda** con su dueño. La contraseña temporal aparece una sola vez: cópiala. Sal y entra con ese dueño: le pide cambiarla.
@@ -224,8 +229,8 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
-| API y seguridad (pytest, 32 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, equipo, contacto y Google |
-| De punta a punta (Playwright, 16 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
+| API y seguridad (pytest, 42 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, equipo, contacto y Google |
+| De punta a punta (Playwright, 18 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
 | Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.
@@ -254,6 +259,7 @@ En la laptop de desarrollo (Docker Desktop, API con 2 procesos), cada cliente vi
 | Al entrar dice «Demasiados intentos» | Espera 15 minutos, o borra los contadores con `docker compose exec redis redis-cli FLUSHDB` |
 | Los platos salen sin foto | Corre de nuevo el seed (paso 3) |
 | Quiero empezar de cero | `docker compose exec api python -m app.seed` |
+| `port is already allocated` en el 8010 | Otro proyecto usa ese puerto: pon `API_PORT=8011` en `.env` y repite `docker compose up -d` |
 | Algo se ve raro después de actualizar el código | Ctrl+Shift+R; si sigue, `docker compose restart api web` |
 | `pedidos.laesquina.localhost` no abre | El dominio tiene que estar aprobado por el superadmin (5.8) |
 
