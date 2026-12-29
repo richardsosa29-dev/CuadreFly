@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { useCart } from '../lib/cart'
 import { brandInk, onColor } from '../lib/format'
@@ -11,6 +11,8 @@ import { StoreContext, type CheckoutPrefs } from './StoreContext'
 import StorePage from './StorePage'
 import TrackingPage from './TrackingPage'
 import './store-theme.css'
+import './templates.css'
+import { isTemplate, loadTemplateFonts, type TemplateId } from './templates'
 import { useStorefront } from './useStorefront'
 
 export default function StoreApp({ slug, base }: { slug: string; base: string }) {
@@ -24,6 +26,22 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
   })
 
   const online = useOnline()
+
+  // Vista previa del panel: ?plantilla=brasa&color=RRGGBB cambia solo cómo se ve en esta ventana.
+  const [preview] = useState(() => {
+    const q = new URLSearchParams(window.location.search)
+    const template = q.get('plantilla')
+    const color = q.get('color')
+    return {
+      template: isTemplate(template) ? template : null,
+      color: color && /^[0-9A-Fa-f]{6}$/.test(color) ? `#${color}` : null,
+    }
+  })
+  const saved = data?.store.template
+  const template: TemplateId = preview.template ?? (isTemplate(saved) ? saved : 'carta')
+  useEffect(() => {
+    if (data) loadTemplateFonts(template)
+  }, [data, template])
 
   useEffect(() => {
     if (data) document.title = data.store.name
@@ -72,27 +90,28 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
     zoneId: data.store.zones.some((z) => z.id === prefs.zoneId) ? prefs.zoneId : null,
   }
 
+  const color = preview.color ?? data.store.brand_color
   const style = {
-    '--brand': data.store.brand_color,
-    '--on-brand': onColor(data.store.brand_color),
-    '--brand-ink': brandInk(data.store.brand_color),
+    '--brand': color,
+    '--on-brand': onColor(color),
+    '--brand-ink': brandInk(color),
   } as CSSProperties
 
   return (
     <StoreContext.Provider value={{ slug, base, data, reload, cart, prefs: effectivePrefs, setPrefs }}>
-      <div className="store" style={style}>
+      <div className="store" data-template={template} style={style}>
         {!online && (
           <div className="offline-bar" role="status">
             <strong>Sin conexión.</strong> Puedes ver el menú y armar tu carrito; para pedir necesitas internet.
           </div>
         )}
         <Routes>
-          <Route index element={<StorePage />} />
+          <Route index element={<StorePage template={template} preview={preview.template !== null} />} />
           <Route path="carrito" element={<CartPage />} />
           <Route path="entrega" element={<CheckoutPage />} />
           <Route path="pedido/:orderId" element={<TrackingPage />} />
           <Route path="pago/:orderId" element={<PaymentPage />} />
-          <Route path="*" element={<StorePage />} />
+          <Route path="*" element={<StorePage template={template} preview={preview.template !== null} />} />
         </Routes>
       </div>
     </StoreContext.Provider>

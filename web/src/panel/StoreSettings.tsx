@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import './settings.css'
 import { api, ApiError } from '../lib/api'
-import { brandInk, contrast, onColor } from '../lib/format'
-import StoreHero from '../store/StoreHero'
+import { contrast, onColor } from '../lib/format'
+import { isTemplate, TEMPLATES, type TemplateId } from '../store/templates'
 import DomainSettings from './DomainSettings'
 
 type Identity = {
@@ -12,6 +12,7 @@ type Identity = {
   brand_color: string
   logo_url: string | null
   cover_url: string | null
+  template: string
 }
 
 // Colores que se ven bien en la tienda; el dueño también puede elegir cualquier otro.
@@ -38,6 +39,8 @@ export default function StoreSettings({ slug }: { slug: string }) {
   const [name, setName] = useState('')
   const [tagline, setTagline] = useState('')
   const [color, setColor] = useState('#F05A2B')
+  const [template, setTemplate] = useState<TemplateId>('carta')
+  const [previewUrl, setPreviewUrl] = useState('about:blank')
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -48,6 +51,7 @@ export default function StoreSettings({ slug }: { slug: string }) {
     setName(identity.name)
     setTagline(identity.tagline ?? '')
     setColor(identity.brand_color)
+    if (isTemplate(identity.template)) setTemplate(identity.template)
   }
 
   useEffect(() => {
@@ -56,12 +60,24 @@ export default function StoreSettings({ slug }: { slug: string }) {
       .catch((e) => setError(e instanceof ApiError ? e.message : 'No pudimos cargar tu tienda.'))
   }, [base])
 
+  // La vista previa espera a que se deje de mover el color para no recargar a cada paso.
+  const loaded = saved !== null
+  useEffect(() => {
+    if (!loaded || !HEX.test(color)) return
+    const timer = window.setTimeout(
+      () => setPreviewUrl(`/t/${encodeURIComponent(slug)}?plantilla=${template}&color=${color.slice(1)}`),
+      350,
+    )
+    return () => window.clearTimeout(timer)
+  }, [loaded, slug, template, color])
+
   if (!saved) {
     return error ? <p className="notice notice-closed">{error}</p> : <div className="skeleton-row tall" aria-busy="true" />
   }
 
   const validColor = HEX.test(color)
   const dirty =
+    template !== saved.template ||
     name.trim() !== saved.name || (tagline.trim() || null) !== saved.tagline || color.toUpperCase() !== saved.brand_color
 
   async function save(e: FormEvent) {
@@ -74,7 +90,7 @@ export default function StoreSettings({ slug }: { slug: string }) {
       const updated = await api<Identity>(base, {
         method: 'PATCH',
         auth: true,
-        body: JSON.stringify({ name: name.trim(), tagline: tagline.trim(), brand_color: color.toUpperCase() }),
+        body: JSON.stringify({ name: name.trim(), tagline: tagline.trim(), brand_color: color.toUpperCase(), template }),
       })
       fill(updated)
       setStatus('Listo: tu tienda ya muestra los cambios.')
@@ -117,12 +133,6 @@ export default function StoreSettings({ slug }: { slug: string }) {
 
   const previewColor = validColor ? color : saved.brand_color
   const textOn = onColor(previewColor)
-  const previewStyle = {
-    '--brand': previewColor,
-    '--on-brand': textOn,
-    '--brand-ink': brandInk(previewColor),
-  } as CSSProperties
-  const shownName = name.trim() || saved.name
 
   return (
     <section className="settings">
@@ -134,6 +144,23 @@ export default function StoreSettings({ slug }: { slug: string }) {
 
       <div className="settings-grid">
         <form className="settings-form" onSubmit={save} noValidate>
+          <section className="card-section">
+            <fieldset className="template-field">
+              <legend>Plantilla</legend>
+              {TEMPLATES.map((t) => (
+                <label key={t.id} className={`choice ${template === t.id ? 'selected' : ''}`}>
+                  <input type="radio" name="template" checked={template === t.id} onChange={() => setTemplate(t.id)} />
+                  <span>
+                    <strong>{t.name}</strong>
+                    <small>{t.forWho}</small>
+                    <small>{t.about}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="hint">Puedes cambiarla cuando quieras: tu menú, tus fotos y tus pedidos quedan igual.</p>
+          </section>
+
           <section className="card-section">
             <h3>Imágenes</h3>
             <ImagePicker
@@ -147,7 +174,7 @@ export default function StoreSettings({ slug }: { slug: string }) {
             />
             <ImagePicker
               label="Portada"
-              hint="Apaisada, idealmente 1600 × 640. Se oscurece un poco para que el nombre se lea."
+              hint="Apaisada, idealmente 1600 × 640. Se muestra mientras tus platos no tengan foto."
               kind="cover"
               url={saved.cover_url}
               busy={uploading === 'cover'}
@@ -231,33 +258,10 @@ export default function StoreSettings({ slug }: { slug: string }) {
 
         <aside className="settings-preview" aria-label="Vista previa de la tienda">
           <p className="preview-label">Vista previa</p>
-          <div className="phone-frame" style={previewStyle}>
-            <StoreHero
-              name={shownName}
-              tagline={tagline.trim() || null}
-              logoUrl={saved.logo_url}
-              coverUrl={saved.cover_url}
-              headingLevel={3}
-            />
-            <div className="phone-body" aria-hidden="true">
-              <div className="segmented">
-                <button type="button" className="active" tabIndex={-1}>
-                  Delivery
-                </button>
-                <button type="button" tabIndex={-1}>
-                  Pick-up
-                </button>
-              </div>
-              <div className="preview-row">
-                <span className="thumb thumb-placeholder">{shownName.charAt(0)}</span>
-                <span>
-                  <strong>Plato de ejemplo</strong>
-                  <small>$4,50</small>
-                </span>
-              </div>
-              <span className="btn btn-brand preview-cta">Agregar · $4,50</span>
-            </div>
-          </div>
+          <iframe className="preview-store" src={previewUrl} title={`Vista previa de ${saved.name}`} />
+          <p className="hint">
+            Es tu tienda de verdad con esta plantilla y este color. El nombre, el eslogan y las fotos cambian al guardar.
+          </p>
         </aside>
       </div>
 

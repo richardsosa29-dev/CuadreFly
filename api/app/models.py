@@ -65,6 +65,8 @@ class Tenant(Timestamps, Base):
     logo_url: Mapped[str | None] = mapped_column(String(500))
     cover_url: Mapped[str | None] = mapped_column(String(500))
     brand_color: Mapped[str] = mapped_column(String(7), default="#F05A2B")
+    # Diseño de la tienda: carta | mostrador | brasa | vitrina (web/src/store/templates.ts)
+    template: Mapped[str] = mapped_column(String(20), default="carta", server_default="carta")
 
     whatsapp: Mapped[str | None] = mapped_column(String(20))
     address: Mapped[str | None] = mapped_column(String(300))

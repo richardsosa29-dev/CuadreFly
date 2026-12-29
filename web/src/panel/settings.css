@@ -13,7 +13,7 @@
 
 @media (min-width: 840px) {
   .settings-grid {
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 375px;
   }
 
   .settings-preview {
@@ -198,53 +198,49 @@
   color: var(--muted);
 }
 
-.phone-frame {
-  border: 8px solid var(--text);
-  border-radius: 32px;
-  overflow: hidden;
-  background: var(--bg);
-  box-shadow: 0 12px 32px rgb(74 46 36 / 0.18);
-}
-
-.phone-frame .store-hero {
-  /* El color cambia en vivo mientras se elige: transición suave, sin saltos. */
-  transition: background-color 200ms ease, color 200ms ease;
-}
-
-.phone-body {
-  padding: 14px 12px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  pointer-events: none;
-}
-
-.preview-row {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 8px;
-}
-
-.preview-row .thumb {
-  width: 52px;
-  height: 52px;
-  font-size: 1.25rem;
-}
-
-.preview-row strong,
-.preview-row small {
+.preview-store {
   display: block;
-}
-
-.preview-cta {
   width: 100%;
+  height: min(760px, calc(100vh - 150px));
+  min-height: 520px;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  background: #fff;
 }
 
-/* --- Interruptores grandes, fáciles de tocar --- */
+.template-field {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.template-field legend {
+  margin-bottom: 8px;
+  font: 800 1.125rem var(--font-display);
+}
+
+.template-field .choice {
+  align-items: flex-start;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.template-field .choice input {
+  margin-top: 4px;
+  accent-color: var(--brand);
+}
+
+.template-field .choice span {
+  display: grid;
+  gap: 2px;
+}
+
+.template-field small {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 
 .toggle-row {
   display: flex;

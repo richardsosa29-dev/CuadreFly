@@ -5,17 +5,17 @@ test.describe('Cliente en el teléfono', () => {
   test('compra en La Esquina y paga con Pago Móvil', async ({ page }) => {
     await page.goto('/t/laesquina')
     await expect(page.getByRole('heading', { level: 1, name: 'Arepera La Esquina' })).toBeVisible()
-    await expect(page.locator('.sf-announce')).toContainText(/Abierto|Cerrado/)
+    await expect(page.locator('.tp-status')).toContainText(/Abierto|Cerrado/)
 
     // Busca y agrega dos platos (uno con opciones).
-    await page.getByPlaceholder(/Busca en el menú/).fill('reina')
+    await page.getByPlaceholder('Buscar un plato').fill('reina')
     // Solo quedan los platos con «reina» (Reina pepiada y la Sifrina, que la lleva).
-    await expect(page.locator('.sf-grid .sf-card').first()).toContainText('Reina pepiada')
-    await expect(page.locator('.sf-grid .sf-card', { hasText: 'Pabellón' })).toHaveCount(0)
-    await page.getByPlaceholder(/Busca en el menú/).fill('')
+    await expect(page.locator('.tp-section [data-plato]').first()).toContainText('Reina pepiada')
+    await expect(page.locator('[data-plato="Pabellón"]')).toHaveCount(0)
+    await page.getByPlaceholder('Buscar un plato').fill('')
     await agregarPlato(page, 'Reina pepiada')
     await agregarPlato(page, 'Pabellón')
-    await expect(page.locator('.sf-cart-count')).toHaveText('2')
+    await expect(page.locator('.cart-bar')).toContainText('2 productos')
 
     await page.locator('.cart-bar').click()
     await expect(page).toHaveURL(/\/carrito$/)
@@ -88,7 +88,7 @@ test.describe('Cliente en el teléfono', () => {
 
   test('Brasa y Pan muestra su horario y no deja pedir menos del mínimo', async ({ page }) => {
     await page.goto('/t/brasaypan')
-    await expect(page.locator('.sf-announce')).toContainText(/Abierto|Abrimos|Cerrado/)
+    await expect(page.locator('.tp-status')).toContainText(/Abierto|Abrimos|Cerrado/)
     await agregarPlato(page, 'Agua')
     await page.locator('.cart-bar').click()
     // Mínimo de $8: con un agua ($1) no se puede seguir.

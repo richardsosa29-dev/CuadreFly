@@ -30,3 +30,15 @@ def test_cuenta_de_otro_comercio_no_recibe_clave_nueva(owner):
         assert owner.post(f"/api/panel/laesquina/team/{member_id}/reset-password").status_code == 409
     finally:
         assert owner.delete(f"/api/panel/laesquina/team/{member_id}").status_code == 204
+
+
+def test_plantilla_solo_valida_y_solo_el_dueno(owner):
+    url = "/api/panel/laesquina/settings/identity"
+    assert owner.patch(url, json={"template": "inventada"}).status_code == 422
+    assert login("caja@laesquina.test").patch(url, json={"template": "brasa"}).status_code == 403
+    before = owner.get(url).json()["template"]
+    try:
+        assert owner.patch(url, json={"template": "vitrina"}).json()["template"] == "vitrina"
+        assert owner.get("/api/public/stores/laesquina").json()["store"]["template"] == "vitrina"
+    finally:
+        owner.patch(url, json={"template": before})

@@ -1,220 +1,87 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { bs, rate, TAG_LABELS, toBsCents, usd } from '../lib/format'
+import { bs, rate, toBsCents, usd } from '../lib/format'
 import { useInstall } from '../lib/pwa'
 import type { ProductCard } from '../lib/types'
 import ProductSheet from './ProductSheet'
 import { useStore } from './StoreContext'
-import './store-front.css'
+import { Brasa, Carta, Mostrador, Vitrina } from './StoreTemplates'
+import type { TemplateId } from './templates'
 
-export default function StorePage() {
+const VIEWS = { carta: Carta, mostrador: Mostrador, brasa: Brasa, vitrina: Vitrina }
+
+/** Página principal de la tienda: la lógica es una sola y la plantilla decide cómo se ve. */
+export default function StorePage({ template, preview }: { template: TemplateId; preview: boolean }) {
   const { data, cart, prefs, setPrefs, base, slug } = useStore()
   const { store, categories } = data
   const [query, setQuery] = useState('')
   const [openProduct, setOpenProduct] = useState<string | null>(null)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const mode = prefs.mode
+  const View = VIEWS[template]
 
-  const popular = useMemo(
-    () => categories.flatMap((c) => c.products).filter((p) => p.tags.includes('mas_pedido') && p.is_available),
-    [categories],
-  )
+  const featured = useMemo(() => {
+    const all = categories.flatMap((c) => c.products).filter((p) => p.is_available)
+    const popular = all.filter((p) => p.tags.includes('mas_pedido'))
+    return popular.length ? popular : all.filter((p) => p.image_url).slice(0, 4)
+  }, [categories])
 
-  const filtered = useMemo(() => {
+  const searching = query.trim() !== ''
+  const shown = useMemo(() => {
     const q = normalize(query.trim())
-    if (!q) return categories
     return categories
       .map((c) => ({
         ...c,
-        products: c.products.filter((p) => normalize(`${p.name} ${p.description ?? ''}`).includes(q)),
+        products: q ? c.products.filter((p) => normalize(`${p.name} ${p.description ?? ''}`).includes(q)) : c.products,
       }))
       .filter((c) => c.products.length > 0)
   }, [categories, query])
 
-  const minFee = store.zones.length ? Math.min(...store.zones.map((z) => z.fee_usd_cents)) : 0
-  const etas = store.zones.map((z) => z.eta_minutes)
-  const etaText = etas.length ? `${Math.min(...etas)}–${Math.max(...etas)} min` : null
-  const active = useScrollSpy(query ? [] : categories.map((c) => `cat-${c.id}`))
-
-  const goSearch = () => {
-    const input = searchRef.current
-    if (!input) return
-    input.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-    input.focus({ preventScroll: true })
-  }
+  const active = useScrollSpy(shown.map((c) => `cat-${c.id}`))
 
   return (
-    <div className="sf">
-      <AnnounceBar
-        open={store.is_open}
-        closedMessage={store.closed_message}
-        nextOpenAt={store.next_open_at}
-        freeFrom={store.delivery_enabled ? store.free_delivery_from_usd_cents : null}
+    <>
+      <View
+        store={store}
+        categories={shown}
+        featured={searching ? [] : featured}
+        status={<Status />}
+        nav={shown.length > 1 && !searching ? <CategoryNav categories={shown} active={active} /> : null}
+        tools={
+          <>
+            {!preview && <InstallCard slug={slug} name={store.name} />}
+            <div className="tp-tools">
+              {store.delivery_enabled && store.pickup_enabled && (
+                <div className="tp-mode" role="group" aria-label="Tipo de entrega">
+                  {(['delivery', 'pickup'] as const).map((m) => (
+                    <button key={m} aria-pressed={prefs.mode === m} onClick={() => setPrefs((p) => ({ ...p, mode: m }))}>
+                      {m === 'delivery' ? 'Delivery' : 'Pick-up'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="tp-search">
+                <SearchIcon />
+                <span className="visually-hidden">Buscar en el menú</span>
+                <input type="search" placeholder="Buscar un plato" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+            </div>
+          </>
+        }
+        empty={
+          shown.length === 0 ? (
+            <p className="empty">
+              {searching ? `No encontramos «${query.trim()}» en el menú.` : 'El menú se está preparando. Vuelve pronto.'}
+            </p>
+          ) : null
+        }
+        onOpen={setOpenProduct}
       />
 
-      <header className="sf-header">
-        <div className="sf-header-in">
-          <span className="sf-header-logo" aria-hidden="true">
-            {store.logo_url ? <img src={store.logo_url} alt="" /> : store.name.charAt(0)}
-          </span>
-          <span className="sf-header-name">{store.name}</span>
-          <button className="sf-icon-btn" onClick={goSearch} aria-label="Buscar en el menú">
-            <SearchIcon />
-          </button>
-          <Link
-            className="sf-icon-btn sf-cart-btn"
-            to={`${base}/carrito`}
-            aria-label={cart.count ? `Ver carrito, ${cart.count} productos` : 'Ver carrito'}
-          >
-            <BagIcon />
-            {cart.count > 0 && (
-              <span key={cart.count} className="sf-cart-count" aria-hidden="true">
-                {cart.count}
-              </span>
-            )}
-          </Link>
-        </div>
-      </header>
-
-      <section
-        className={`sf-hero ${store.cover_url ? 'has-cover' : ''}`}
-        style={store.cover_url ? ({ '--cover': `url("${store.cover_url}")` } as CSSProperties) : undefined}
-      >
-        <div className="sf-hero-in">
-          <div className="sf-hero-text">
-            {(store.cuisine || store.city) && (
-              <p className="sf-eyebrow">{[store.cuisine, store.city].filter(Boolean).join(' · ')}</p>
-            )}
-            <h1>{store.name}</h1>
-            {store.tagline && <p className="sf-tagline">{store.tagline}</p>}
-            <div className="sf-hero-meta">
-              <span className={`sf-pill ${store.is_open ? 'open' : 'closed'}`}>
-                <i aria-hidden="true" />
-                {store.is_open ? 'Abierto' : 'Cerrado'}
-              </span>
-              {etaText && store.delivery_enabled && <span className="sf-pill">{etaText}</span>}
-              {store.delivery_enabled && store.zones.length > 0 && (
-                <span className="sf-pill">Delivery desde {usd(minFee)}</span>
-              )}
-              {store.pickup_enabled && <span className="sf-pill sf-pill-minor">Pick-up</span>}
-              <span className="sf-pill sf-pill-minor" title={`Tasa BCV del ${data.rate.day}`}>
-                BCV {rate(data.rate.value)}
-              </span>
-            </div>
-          </div>
-          <div className="sf-hero-badge" aria-hidden="true">
-            {store.logo_url ? <img src={store.logo_url} alt="" /> : <span>{store.name.charAt(0)}</span>}
-          </div>
-        </div>
-      </section>
-
-      <main className="sf-main">
-        {!store.is_open && (
-          <div className="notice notice-closed" role="status">
-            <strong>Estamos cerrados.</strong> {store.closed_message}
-            {store.scheduling_enabled && ' Puedes programar tu pedido.'}
-          </div>
-        )}
-
-        <InstallCard slug={slug} name={store.name} />
-
-        <div className="sf-tools">
-          {store.delivery_enabled && store.pickup_enabled && (
-            <div className="sf-mode">
-              <div className="segmented" role="group" aria-label="Tipo de entrega">
-                {(['delivery', 'pickup'] as const).map((m) => (
-                  <button
-                    key={m}
-                    aria-pressed={mode === m}
-                    className={mode === m ? 'active' : ''}
-                    onClick={() => setPrefs((p) => ({ ...p, mode: m }))}
-                  >
-                    {m === 'delivery' ? 'Delivery' : 'Pick-up'}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <p className="sf-fulfillment">
-            {mode === 'delivery'
-              ? etaText
-                ? `Delivery desde ${usd(minFee)} · ${etaText}`
-                : 'Delivery a coordinar con el local'
-              : `Retira en ${store.address ?? 'el local'} · listo en ${store.prep_minutes} min`}
-            {mode === 'delivery' && store.free_delivery_from_usd_cents != null && (
-              <> · gratis desde {usd(store.free_delivery_from_usd_cents)}</>
-            )}
-          </p>
-          <label className="search sf-search">
-            <SearchIcon className="search-icon" />
-            <span className="visually-hidden">Buscar en el menú</span>
-            <input
-              ref={searchRef}
-              type="search"
-              placeholder={`Busca en el menú de ${store.name}`}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-        </div>
-
-        {!query && <CategoryNav categories={categories} active={active} />}
-
-        {!query && popular.length > 0 && (
-          <section className="sf-section" aria-labelledby="popular-title">
-            <div className="sf-section-head">
-              <h2 id="popular-title">Lo más pedido</h2>
-              <span className="sf-section-count">Los favoritos de la casa</span>
-            </div>
-            <ol className="sf-rail">
-              {popular.map((p, i) => (
-                <li key={p.id}>
-                  <ProductTile product={p} rank={i + 1} onOpen={() => setOpenProduct(p.id)} />
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
-        {filtered.length === 0 && <p className="empty">No encontramos «{query}» en el menú.</p>}
-
-        {filtered.map((c) => (
-          <section key={c.id} id={`cat-${c.id}`} className="sf-section sf-category" aria-labelledby={`h-${c.id}`}>
-            <div className="sf-section-head">
-              <h2 id={`h-${c.id}`}>{c.name}</h2>
-              <span className="sf-section-count">
-                {c.products.length} {c.products.length === 1 ? 'opción' : 'opciones'}
-              </span>
-            </div>
-            <ul className="sf-grid">
-              {c.products.map((p) => (
-                <li key={p.id}>
-                  <ProductTile product={p} onOpen={() => setOpenProduct(p.id)} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </main>
-
-      <StoreFooter />
-
-      {store.whatsapp && (
-        <a
-          className={`wa-fab ${cart.count > 0 ? 'raised' : ''}`}
-          href={`https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`Hola ${store.name}, tengo una pregunta.`)}`}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Escribir por WhatsApp"
-        >
-          <WhatsAppIcon />
-        </a>
-      )}
+      <Footer />
 
       {cart.count > 0 && (
         <Link className="cart-bar" to={`${base}/carrito`}>
           <span>
-            Ver carrito · {cart.count} {cart.count === 1 ? 'producto' : 'productos'}
+            Ver pedido · {cart.count} {cart.count === 1 ? 'producto' : 'productos'}
           </span>
           <span className="cart-bar-total">
             {usd(cart.totalUsdCents)} <small>{bs(toBsCents(cart.totalUsdCents, data.rate.value))}</small>
@@ -234,195 +101,118 @@ export default function StorePage() {
           }}
         />
       )}
-    </div>
+    </>
   )
 }
 
-/** Tarjeta de un plato: foto grande, nombre, precio en $ y Bs, y el botón «+». */
-function ProductTile({ product: p, rank, onOpen }: { product: ProductCard; rank?: number; onOpen: () => void }) {
-  const tag = p.tags.find((t) => TAG_LABELS[t])
-  return (
-    <button
-      className="sf-card"
-      onClick={onOpen}
-      disabled={!p.is_available}
-      aria-label={`${p.name}, ${usd(p.price_usd_cents)}${p.is_available ? '' : ', agotado'}`}
-    >
-      <span className="sf-card-media">
-        <ProductThumb product={p} />
-        {rank != null && <span className="sf-rank">{rank}</span>}
-        {!p.is_available ? (
-          <span className="sf-badge sf-badge-out">Agotado</span>
-        ) : (
-          tag && rank == null && <span className={`sf-badge tag-${tag}`}>{TAG_LABELS[tag]}</span>
-        )}
-      </span>
-      <span className="sf-card-body">
-        <span className="sf-card-name">{p.name}</span>
-        {p.description && <span className="sf-card-desc">{p.description}</span>}
-        <span className="sf-card-foot">
-          <span className="sf-price">
-            <b>{usd(p.price_usd_cents)}</b>
-            <small>{bs(p.price_bs_cents)}</small>
-          </span>
-          {p.is_available && (
-            <span className="sf-add" aria-hidden="true">
-              <PlusIcon />
-            </span>
-          )}
-        </span>
-      </span>
-    </button>
-  )
-}
-
-/** Barra fina sobre la cabecera: si está abierto y la promesa de delivery gratis. */
-function AnnounceBar({
-  open,
-  closedMessage,
-  nextOpenAt,
-  freeFrom,
-}: {
-  open: boolean
-  closedMessage: string | null
-  nextOpenAt: string | null
-  freeFrom: number | null
-}) {
-  let text: string
-  if (open) {
-    text = freeFrom != null ? `Abierto ahora · Delivery gratis desde ${usd(freeFrom)}` : 'Abierto ahora · Pide en línea'
-  } else {
-    const when = nextOpenAt ? formatOpening(nextOpenAt) : null
-    text = when ? `Cerrado · Abrimos ${when}` : (closedMessage ?? 'Cerrado por ahora')
+/** Si está abierto, cuánto tarda y cuánto cuesta recibirlo, según delivery o pick-up. */
+function Status() {
+  const { data, prefs } = useStore()
+  const { store } = data
+  if (!store.is_open) {
+    const when = store.next_open_at ? formatOpening(store.next_open_at) : null
+    return (
+      <p className="tp-status closed" role="status">
+        <strong>{when ? `Cerrado. Abrimos ${when.replace(/\.$/, '')}.` : 'Cerrado por ahora.'}</strong>{' '}
+        {!when && store.closed_message} {store.scheduling_enabled && 'Puedes programar tu pedido.'}
+      </p>
+    )
   }
+  const etas = store.zones.map((z) => z.eta_minutes)
+  const fees = store.zones.map((z) => z.fee_usd_cents)
+  const free = store.free_delivery_from_usd_cents
+  const parts =
+    prefs.mode === 'pickup'
+      ? [`Listo en ${store.prep_minutes} min`]
+      : etas.length
+        ? [
+            `Llega en ${Math.min(...etas)} a ${Math.max(...etas)} min`,
+            `delivery desde ${usd(Math.min(...fees))}`,
+            free != null && `gratis desde ${usd(free)}`,
+          ]
+        : ['Delivery a coordinar con el local']
   return (
-    <div className={`sf-announce ${open ? 'open' : 'closed'}`}>
-      <ClockIcon />
-      <span>{text}</span>
-    </div>
+    <p className="tp-status">
+      <strong>Abierto.</strong> {parts.filter(Boolean).join(', ')}.
+    </p>
   )
 }
 
-/** Categorías fijas bajo la cabecera; la que se está viendo queda marcada. */
+/** Categorías fijas arriba; la que se está viendo queda marcada. */
 function CategoryNav({ categories, active }: { categories: { id: string; name: string }[]; active: string | null }) {
-  const navRef = useRef<HTMLElement>(null)
-
+  const row = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const nav = navRef.current
-    const chip = active ? nav?.querySelector<HTMLElement>(`[data-id="${active}"]`) : null
-    if (!nav || !chip) return
-    const left = chip.offsetLeft - nav.clientWidth / 2 + chip.offsetWidth / 2
-    nav.scrollTo({ left, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    const el = row.current
+    const link = active ? el?.querySelector<HTMLElement>(`[data-id="${active}"]`) : null
+    if (el && link) el.scrollTo({ left: link.offsetLeft - el.clientWidth / 2 + link.offsetWidth / 2 })
   }, [active])
-
   return (
-    <nav className="sf-cats" aria-label="Categorías" ref={navRef}>
-      {categories.map((c) => {
-        const id = `cat-${c.id}`
-        return (
-          <a
-            key={c.id}
-            href={`#${id}`}
-            data-id={id}
-            className={`sf-cat ${active === id ? 'active' : ''}`}
-            aria-current={active === id ? 'true' : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-              history.replaceState(null, '', `#${id}`)
-            }}
-          >
+    <nav className="tp-nav" aria-label="Categorías">
+      <div className="tp-wrap" ref={row}>
+        {categories.map((c) => (
+          <a key={c.id} href={`#cat-${c.id}`} data-id={`cat-${c.id}`} aria-current={active === `cat-${c.id}` || undefined}>
             {c.name}
           </a>
-        )
-      })}
+        ))}
+      </div>
     </nav>
   )
 }
 
-function StoreFooter() {
+function Footer() {
   const { data } = useStore()
   const { store } = data
   const place = [store.address, store.city].filter(Boolean).join(', ')
-  const services = [
-    store.delivery_enabled && 'Delivery',
-    store.pickup_enabled && 'Pick-up',
-    store.scheduling_enabled && 'Pedidos programados',
-  ].filter(Boolean)
   return (
-    <footer className="sf-footer">
-      <div className="sf-footer-in">
-        <div className="sf-footer-brand">
-          <span className="sf-header-logo" aria-hidden="true">
-            {store.logo_url ? <img src={store.logo_url} alt="" /> : store.name.charAt(0)}
-          </span>
-          <div>
-            <strong>{store.name}</strong>
-            {store.tagline && <p>{store.tagline}</p>}
-          </div>
-        </div>
-
-        <div className="sf-footer-col">
-          <h2>El local</h2>
+    <footer className="tp-footer">
+      <div className="tp-wrap">
+        <div>
+          <h2>{store.name}</h2>
           {place && <p>{place}</p>}
-          <p>
-            <span className={`sf-dot ${store.is_open ? 'open' : ''}`} aria-hidden="true" />
-            {store.is_open ? 'Abierto ahora' : 'Cerrado ahora'}
-          </p>
-          {services.length > 0 && <p>{services.join(' · ')}</p>}
-        </div>
-
-        {store.whatsapp && (
-          <div className="sf-footer-col">
-            <h2>Contacto</h2>
-            <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noreferrer" className="sf-footer-link">
-              <WhatsAppIcon size={18} /> Escríbenos por WhatsApp
+          {store.whatsapp && (
+            <a
+              href={`https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`Hola ${store.name}, tengo una pregunta.`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <WhatsAppIcon size={20} /> Escribir por WhatsApp
             </a>
+          )}
+        </div>
+        {store.delivery_enabled && store.zones.length > 0 && (
+          <div>
+            <h3>Delivery</h3>
+            <ul>
+              {store.zones.map((z) => (
+                <li key={z.id}>
+                  {z.name} <span>{usd(z.fee_usd_cents)}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
-
-        <div className="sf-footer-col">
-          <h2>Pagos</h2>
-          <div className="sf-pay-chips">
-            {store.online_payment ? <span>Pago Móvil al instante</span> : <span>Pago al confirmar por WhatsApp</span>}
-            <span>Precios en $ y Bs</span>
-          </div>
-          <p className="sf-footer-note">
-            Tasa BCV del {data.rate.day}: Bs. {rate(data.rate.value)} por dólar.
+        <div>
+          <h3>Pagos</h3>
+          <p>
+            {store.online_payment ? 'Pago Móvil confirmado al momento, efectivo y más.' : 'Coordinas el pago por WhatsApp.'}
+          </p>
+          <p>
+            Tasa BCV: Bs. {rate(data.rate.value)} por dólar.
           </p>
         </div>
       </div>
-      <p className="sf-footer-made">
+      <p className="tp-made">
         Tienda hecha con <strong>CuadreFly</strong>
       </p>
     </footer>
   )
 }
 
-/** La sección que ocupa la parte alta de la pantalla, para marcar su categoría. */
-function useScrollSpy(ids: string[]): string | null {
-  const [active, setActive] = useState<string | null>(null)
-  const key = ids.join(',')
-  useEffect(() => {
-    if (!key) return
-    const list = key.split(',')
-    const visible = new Map<string, boolean>()
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) visible.set(e.target.id, e.isIntersecting)
-        const first = list.find((id) => visible.get(id))
-        if (first) setActive(first)
-      },
-      { rootMargin: '-140px 0px -55% 0px' },
-    )
-    for (const id of list) {
-      const el = document.getElementById(id)
-      if (el) io.observe(el)
-    }
-    return () => io.disconnect()
-  }, [key])
-  return key ? active : null
-}
+const normalize = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
 
 function formatOpening(iso: string): string | null {
   const d = new Date(iso)
@@ -434,63 +224,11 @@ function formatOpening(iso: string): string | null {
   return `el ${d.toLocaleDateString('es-VE', { weekday: 'long', timeZone: tz })} a las ${time}`
 }
 
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-export function ProductThumb({ product }: { product: Pick<ProductCard, 'name' | 'image_url'> }) {
-  if (product.image_url) return <img className="thumb" src={product.image_url} alt="" loading="lazy" />
-  return (
-    <span className="thumb thumb-placeholder" aria-hidden="true">
-      <span>{product.name.charAt(0)}</span>
-    </span>
-  )
-}
-
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-
 function SearchIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
       <path d="m20 20-4.2-4.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function BagIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="22"
-      height="22"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
-    >
-      <path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9Z" />
-      <path d="M9 8V6.5a3 3 0 0 1 6 0V8" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function ClockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" strokeLinecap="round" />
     </svg>
   )
 }
@@ -503,7 +241,6 @@ export function WhatsAppIcon({ size = 26 }: { size?: number }) {
   )
 }
 
-/** Invita a instalar la tienda en la pantalla de inicio. Se oculta al instalarla o al cerrarla. */
 function InstallCard({ slug, name }: { slug: string; name: string }) {
   const install = useInstall(slug)
   if (install.kind === 'hidden') return null
@@ -547,4 +284,37 @@ function ShareIcon() {
       />
     </svg>
   )
+}
+
+export function ProductThumb({ product }: { product: Pick<ProductCard, 'name' | 'image_url'> }) {
+  if (product.image_url) return <img className="thumb" src={product.image_url} alt="" loading="lazy" />
+  return (
+    <span className="thumb thumb-placeholder" aria-hidden="true">
+      <span>{product.name.charAt(0)}</span>
+    </span>
+  )
+}
+
+function useScrollSpy(ids: string[]): string | null {
+  const [active, setActive] = useState<string | null>(null)
+  const key = ids.join(',')
+  useEffect(() => {
+    if (!key) return
+    const list = key.split(',')
+    const visible = new Map<string, boolean>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) visible.set(e.target.id, e.isIntersecting)
+        const first = list.find((id) => visible.get(id))
+        if (first) setActive(first)
+      },
+      { rootMargin: '-140px 0px -55% 0px' },
+    )
+    for (const id of list) {
+      const el = document.getElementById(id)
+      if (el) io.observe(el)
+    }
+    return () => io.disconnect()
+  }, [key])
+  return key ? active : null
 }

@@ -241,7 +241,7 @@ body:has(.store) {
   padding-bottom: 12px;
 }
 
-/* --- Platos (carrito y seguimiento; el menú está en store-front.css) ----- */
+/* --- Platos (carrito y seguimiento; el menú está en templates.css) ----- */
 
 .store .product-name {
   font-size: 1rem;

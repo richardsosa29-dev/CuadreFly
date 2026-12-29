@@ -14,6 +14,7 @@ export type Store = {
   logo_url: string | null
   cover_url: string | null
   brand_color: string
+  template: string
   whatsapp: string | null
   address: string | null
   city: string | null

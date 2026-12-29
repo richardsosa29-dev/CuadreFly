@@ -37,6 +37,7 @@ class StoreOut(BaseModel):
     logo_url: str | None
     cover_url: str | None
     brand_color: str
+    template: str
     whatsapp: str | None
     address: str | None
     city: str | None
@@ -137,6 +138,7 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
             logo_url=t.logo_url,
             cover_url=t.cover_url,
             brand_color=t.brand_color,
+            template=t.template,
             whatsapp=t.whatsapp,
             address=t.address,
             city=t.city,

@@ -31,6 +31,7 @@ class Identity(BaseModel):
     name: str
     tagline: str | None
     brand_color: str
+    template: str
     logo_url: str | None
     cover_url: str | None
 
@@ -39,6 +40,7 @@ class IdentityPatch(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     tagline: str | None = Field(default=None, max_length=160)
     brand_color: str | None = None
+    template: Literal["carta", "mostrador", "brasa", "vitrina"] | None = None
 
     @field_validator("brand_color")
     @classmethod
@@ -55,6 +57,7 @@ def _identity(ctx: TenantContext) -> Identity:
         name=t.name,
         tagline=t.tagline,
         brand_color=t.brand_color,
+        template=t.template,
         logo_url=t.logo_url,
         cover_url=t.cover_url,
     )
@@ -83,6 +86,8 @@ async def patch_identity(ctx: PanelTenant, data: IdentityPatch) -> Identity:
         ctx.tenant.tagline = (data.tagline or "").strip() or None
     if "brand_color" in changed and data.brand_color:
         ctx.tenant.brand_color = data.brand_color
+    if "template" in changed and data.template:
+        ctx.tenant.template = data.template
     _audit(ctx, "store.identity_updated", {"fields": sorted(changed)})
     await ctx.session.commit()
     return _identity(ctx)

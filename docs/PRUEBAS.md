@@ -89,11 +89,11 @@ Los precios de los planes todavía dicen «$XX» hasta definirlos.
 Hazlo en vista de teléfono.
 
 1. Abre http://localhost:5173/t/laesquina.
-2. **Portada:** arriba una franja oscura dice «Abierto ahora · Delivery gratis desde $25,00». Debajo, la cabecera naranja con el logo, la lupa y la bolsa; luego la portada con foto, el nombre grande y los datos (abierto, 25–40 min, delivery desde $1,50).
-3. **Buscar:** toca la lupa de la cabecera: baja al buscador. Escribe «queso»: solo quedan los platos con queso. Borra el texto.
+2. **Portada:** La Esquina usa la plantilla **Carta**: el nombre en grande, si está abierto y cuánto tarda el delivery, las categorías y dos fotos de lo más pedido. Al tocar una foto se abre ese plato.
+3. **Buscar:** en «Buscar un plato» escribe «queso»: solo quedan los platos con queso. Borra el texto.
 4. **Categorías:** baja por el menú. La barra de categorías se queda fija arriba y se pinta la categoría que estás viendo. Toca «Bebidas»: baja directo a esa sección.
-5. **Lo más pedido:** desliza la fila con el dedo (o con Mayús + rueda del ratón); se detiene en cada plato, numerados 1, 2, 3…
-6. **Agregar:** toca «Reina pepiada». Elige la masa (obligatoria) y un extra: lo elegido se tiñe de naranja. Pulsa **Agregar**. En la bolsa de la cabecera aparece un 1 y abajo la barra negra «Ver carrito · 1 producto».
+5. **Precios:** cada plato muestra su precio en dólares y en bolívares. Cambia a **Pick-up**: arriba dice en cuánto está listo.
+6. **Agregar:** toca «Reina pepiada». Elige la masa (obligatoria) y un extra. Pulsa **Agregar**: abajo aparece «Ver pedido · 1 producto».
 7. Agrega algo más hasta pasar de $5 (el pedido mínimo). Pulsa **Ver carrito**.
 8. **Carrito:** cambia cantidades con − y +. Prueba el cupón `BIENVENIDO` (10 % desde $5). La barra de delivery gratis se llena según el total.
 9. Pulsa **Continuar**. Elige **Delivery** y una zona, escribe dirección, nombre, teléfono y cédula, y elige **Pago Móvil**.
@@ -101,9 +101,9 @@ Hazlo en vista de teléfono.
 11. **Seguimiento:** la página «Seguir mi pedido» muestra el estado y una barra de avance. Déjala abierta: cambia sola cuando el restaurante mueve el pedido (5.4).
 
 Prueba también:
-- Toca el botón verde de WhatsApp: abre una conversación con el número de prueba.
-- Al final de la página, el pie oscuro muestra la dirección, el horario, el contacto, los pagos y la tasa BCV.
-- En la computadora (sin vista de teléfono), el menú se ve en 4 columnas y la portada muestra el logo grande a la derecha.
+- Al final de la página, toca **Escribir por WhatsApp**: abre una conversación con el número de prueba.
+- El pie muestra la dirección, las zonas de delivery con su precio, los pagos y la tasa BCV.
+- En la computadora, el menú se ve en dos columnas.
 
 Límite contra pedidos falsos:
 - Con el mismo teléfono envía 3 pedidos por WhatsApp sin que el restaurante los atienda. El cuarto avisa que ya tienes 3 esperando respuesta, y el carrito no se pierde.
@@ -111,7 +111,7 @@ Límite contra pedidos falsos:
 
 ### 5.3 Cliente: comprar en Brasa y Pan (cobro por WhatsApp)
 
-1. Abre http://localhost:5173/t/brasaypan: todo sale en verde, el color de esa tienda.
+1. Abre http://localhost:5173/t/brasaypan: usa la plantilla **Mostrador**, con su color verde, un plato estrella arriba y el menú en fotos grandes.
 2. Agrega una «Clásica»: elige el punto de la carne y el acompañante.
 3. En el carrito prueba el cupón `DELIVERYGRATIS` (desde $15).
 4. Continúa y envía el pedido: se abre WhatsApp con el pedido escrito. El pago se coordina por ese chat.
@@ -157,8 +157,9 @@ Límite contra pedidos falsos:
    - Una categoría con platos no se puede borrar.
    - **Importar desde Excel:** descarga la plantilla, llénala, súbela, revisa la vista previa y aplica.
 6. **Mi tienda:**
-   - Cambia el color: la vista previa cambia al instante. Sube un logo y una portada.
-   - Pulsa **Guardar y publicar** y recarga la tienda: cabecera, botones y pie usan el color nuevo, y el logo aparece en la cabecera, la portada y el pie.
+   - Elige otra **plantilla** (Carta, Mostrador, Brasa o Vitrina). La vista previa es tu tienda real con ese diseño: puedes tocarla y recorrerla. Los clientes no ven el cambio hasta que guardas.
+   - Cambia el color: la vista previa se actualiza. Sube un logo y una portada.
+   - Pulsa **Guardar y publicar** y recarga la tienda: la plantilla y el color nuevos ya se ven, y el logo aparece junto al nombre.
 7. **Dominio propio** (abajo, en Mi tienda):
    - Escribe `pedidos.laesquina.localhost` y pulsa **Conectar dominio**. Muestra el registro CNAME a crear y el estado «pendiente».
    - La aprobación la hace el superadmin (5.8). Una vez aprobado, abre http://pedidos.laesquina.localhost:5173: la tienda abre en ese dominio.
@@ -233,8 +234,8 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
-| API y seguridad (pytest, 49 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto y Google |
-| De punta a punta (Playwright, 20 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos |
+| API y seguridad (pytest, 50 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto y Google |
+| De punta a punta (Playwright, 27 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas |
 | Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más; con `-e RAPIDA=1` dura un minuto |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.
