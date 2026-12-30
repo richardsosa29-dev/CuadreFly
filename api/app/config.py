@@ -33,12 +33,10 @@ class Settings(BaseSettings):
     # Minutos de gracia después de vencer la tasa para aceptar un pago con el monto anterior.
     r4_match_grace_minutes: int = 5
 
-    # Pagos salientes a motorizados (r4/payouts.py). Fuera del simulador están apagados hasta encenderlos a
-    # propósito, y necesitan las tres direcciones, que salen del manual de R4.
+    # Pasarela transaccional de R4 (guía R4 Conecta v3.1, sección 1.1). La guía no menciona un ambiente de pruebas.
+    r4_base_url: str = "https://r4conecta.mibanco.com.ve"
+    # Pagos salientes a motorizados (r4/payouts.py): fuera del simulador, apagados hasta encenderlos a propósito.
     r4_payouts_enabled: bool = False
-    r4_base_url: str = ""
-    r4_disbursement_path: str = ""
-    r4_payout_status_path: str = ""
     # Topes por tienda, en dólares enteros: por motorizado en un pago y por día.
     r4_payout_max_usd: int = 200
     r4_payouts_max_usd_per_day: int = 500
@@ -124,10 +122,10 @@ class Settings(BaseSettings):
         problems = []
         if self.r4_mode == "simulator":
             problems.append("R4_MODE=simulator (cualquiera podría marcar pedidos como pagados)")
-        if self.r4_payouts_enabled and not (
-            self.r4_base_url.startswith("https://") and self.r4_disbursement_path and self.r4_payout_status_path
-        ):
-            problems.append("R4_PAYOUTS_ENABLED sin R4_BASE_URL (https), R4_DISBURSEMENT_PATH y R4_PAYOUT_STATUS_PATH")
+        if self.r4_payouts_enabled and self.r4_mode != "production":
+            problems.append("R4_PAYOUTS_ENABLED con R4_MODE distinto de production (movería dinero real sin querer)")
+        if not self.r4_base_url.startswith("https://"):
+            problems.append("R4_BASE_URL sin https")
         if self.jwt_secret == _DEV_JWT_SECRET or len(self.jwt_secret) < 32:
             problems.append("JWT_SECRET de ejemplo o con menos de 32 caracteres")
         if self.credentials_key == _DEV_CREDENTIALS_KEY:

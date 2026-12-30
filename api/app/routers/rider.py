@@ -11,7 +11,7 @@ del comercio que no haga falta para entregar.
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -22,12 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import settlement, tracking
 from ..config import settings
 from ..db import get_session
-from ..hours import format_when
-from ..models import AuditEvent, DeliveryZone, Membership, Order, RiderProfile, Tenant, User
+from ..hours import TZ, format_when
+from ..models import AuditEvent, DeliveryZone, Membership, Order, RiderPayout, RiderProfile, Tenant, User
 from ..money import usd_to_bs_cents
 from ..orders import CASH_METHODS, PAYMENT_LABELS, format_phone, map_link
 from ..plans import require
 from ..ratelimit import clear, count
+from ..rates import current_rate
 from ..routing import route
 from ..security import current_user
 from ..tenancy import CASHIERS, RIDER, PanelTenant, TenantContext
@@ -215,6 +216,112 @@ async def active(who: CurrentRider, session: Session) -> ActiveOut:
     return ActiveOut(rider_name=who.user.full_name, orders=[await _out(session, o, t) for o, t in rows])
 
 
+# --- Mis ganancias ----------------------------------------------------------------------
+
+
+class MyRide(BaseModel):
+    number: int
+    delivered_at: datetime
+    earned_usd_cents: int
+    cash_cents: int  # lo que cobró en la puerta, en su moneda
+    cash_currency: str | None
+
+
+class MyPayout(BaseModel):
+    status: str
+    amount_usd_cents: int
+    amount_ves_cents: int | None
+    reference: str | None
+    at: datetime | None
+
+
+class MyStore(BaseModel):
+    store_name: str
+    rides: list[MyRide]
+    earned_usd_cents: int
+    # De siempre, no solo de hoy
+    cash_usd_cents: int
+    cash_bs_cents: int
+    net_usd_cents: int
+    net_bs_cents: int | None
+    payouts: list[MyPayout]
+
+
+@router.get("/api/rider/earnings", response_model=list[MyStore])
+async def earnings(who: CurrentRider, session: Session) -> list[MyStore]:
+    """Lo de hoy y el saldo, por tienda. Solo con cuenta: un enlace es de un pedido, no de una persona."""
+    if who.user is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Entra con tu cuenta para ver tus ganancias.")
+    today = datetime.now(TZ).date()
+    start = datetime.combine(today, time.min, TZ)
+    try:
+        rate = (await current_rate(session, today)).rate
+    except HTTPException:
+        rate = None
+    stores = await session.execute(
+        select(RiderProfile, Tenant)
+        .join(Tenant, Tenant.id == RiderProfile.tenant_id)
+        .join(Membership, (Membership.tenant_id == Tenant.id) & (Membership.user_id == RiderProfile.user_id))
+        .where(RiderProfile.user_id == who.user.id, Membership.role == RIDER, Tenant.status != "suspended")
+        .order_by(Tenant.name)
+    )
+    out = []
+    for profile, tenant in stores.all():
+        mine = (await settlement.balances(session, tenant.id, profile.id)).get(profile.id, settlement.Balance())
+        orders = (
+            await session.execute(
+                select(Order)
+                .where(
+                    Order.rider_id == profile.id,
+                    Order.delivered_at >= start,
+                    Order.rider_net_earning_usd_cents.is_not(None),
+                )
+                .order_by(Order.delivered_at.desc())
+            )
+        ).scalars().all()
+        paid = await session.execute(
+            select(RiderPayout)
+            .where(RiderPayout.rider_id == profile.id, RiderPayout.status != "draft")
+            .order_by(RiderPayout.created_at.desc())
+            .limit(10)
+        )
+        rides = []
+        for o in orders:
+            cash = o.payment_method in CASH_METHODS and o.paid_at is None
+            in_usd = o.payment_method == "efectivo_usd"
+            rides.append(
+                MyRide(
+                    number=o.number,
+                    delivered_at=o.delivered_at,
+                    earned_usd_cents=o.rider_net_earning_usd_cents,
+                    cash_cents=(o.total_usd_cents if in_usd else o.total_bs_cents) if cash else 0,
+                    cash_currency=("usd" if in_usd else "bs") if cash else None,
+                )
+            )
+        out.append(
+            MyStore(
+                store_name=tenant.name,
+                rides=rides,
+                earned_usd_cents=sum(r.earned_usd_cents for r in rides),
+                cash_usd_cents=mine.cash["usd"].cents,
+                cash_bs_cents=mine.cash["bs"].cents,
+                net_usd_cents=mine.net_usd_cents,
+                net_bs_cents=settlement.in_bs(mine.net_usd_cents, rate) if rate else None,
+                payouts=[
+                    MyPayout(
+                        status=p.status,
+                        amount_usd_cents=p.amount_usd_cents,
+                        amount_ves_cents=p.amount_ves_cents,
+                        reference=p.r4_reference,
+                        at=p.closed_at or p.sent_at,
+                    )
+                    for p in paid.scalars()
+                ],
+            )
+        )
+    return out
+
+
 # --- GPS ------------------------------------------------------------------------------
 
 
@@ -341,7 +448,8 @@ async def set_stage(order_id: uuid.UUID, data: StageIn, who: CurrentRider, sessi
 
 
 class RiderOption(BaseModel):
-    user_id: uuid.UUID
+    rider_id: uuid.UUID
+    user_id: uuid.UUID | None  # None: frecuente sin cuenta, recibe el pedido por enlace
     name: str
     open_orders: int
 
@@ -373,22 +481,28 @@ async def _dispatchable(ctx: TenantContext, order_id: uuid.UUID) -> Order:
 @router.get("/api/panel/{slug}/riders", response_model=list[RiderOption])
 async def riders(ctx: PanelTenant) -> list[RiderOption]:
     ctx.require_role(CASHIERS, "El motorizado lo asignan el dueño, el gerente o la caja.")
-    people = await ctx.session.execute(
-        select(User)
-        .join(Membership, Membership.user_id == User.id)
+    team = (
+        select(Membership.user_id)
+        .join(User, User.id == Membership.user_id)
         .where(Membership.tenant_id == ctx.tenant_id, Membership.role == RIDER, User.is_active)
-        .order_by(User.full_name)
+    )
+    people = await ctx.session.execute(
+        ctx.select(RiderProfile)
+        .where(RiderProfile.is_active, RiderProfile.user_id.is_(None) | RiderProfile.user_id.in_(team))
+        .order_by(RiderProfile.user_id.is_(None), RiderProfile.name)
     )
     taken = (
         await ctx.session.execute(
-            select(Order.rider_user_id).where(
+            select(Order.rider_id).where(
                 Order.tenant_id == ctx.tenant_id,
-                Order.rider_user_id.is_not(None),
+                Order.rider_id.is_not(None),
                 Order.status.in_(tracking.RIDER_OPEN),
             )
         )
     ).scalars().all()
-    return [RiderOption(user_id=u.id, name=u.full_name, open_orders=taken.count(u.id)) for u in people.scalars()]
+    return [
+        RiderOption(rider_id=r.id, user_id=r.user_id, name=r.name, open_orders=taken.count(r.id)) for r in people.scalars()
+    ]
 
 
 @router.post("/api/panel/{slug}/orders/{order_id}/rider", status_code=status.HTTP_204_NO_CONTENT)

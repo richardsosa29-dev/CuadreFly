@@ -3,7 +3,6 @@
 El motor y sus reglas están en r4/payouts.py.
 """
 
-import json
 import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -15,7 +14,7 @@ from sqlalchemy import select
 
 from .. import ratelimit
 from ..config import settings
-from ..crypto import decrypt, mask
+from ..crypto import mask
 from ..hours import TZ
 from ..models import AuditEvent, RiderPayout, RiderPayoutBatch, RiderProfile, User
 from ..money import usd_to_bs_cents
@@ -42,8 +41,9 @@ NEW_DATA = timedelta(hours=24)
 
 class Destination(BaseModel):
     cedula: str
-    phone: str
-    bank_code: str
+    phone: str | None
+    bank_code: str | None
+    account: str | None
 
 
 class PayoutOut(BaseModel):
@@ -60,6 +60,7 @@ class PayoutOut(BaseModel):
     bank_response_code: str | None
     bank_message: str | None
     review_note: str | None
+    concept: str | None  # cómo aparece en el estado de cuenta de la tienda
     can_resolve: bool
     sent_at: datetime | None
     closed_at: datetime | None
@@ -140,8 +141,8 @@ async def _out(ctx: TenantContext, batches: list[RiderPayoutBatch]) -> list[Batc
 
 
 def _payout(ctx: TenantContext, p: RiderPayout, r: RiderProfile, rate: Decimal | None) -> PayoutOut:
-    to = json.loads(decrypt(p.destination_enc))
-    phone = format_phone(to["phone"])
+    to = engine.destination(p.destination_enc)
+    phone = format_phone(to.phone) if to.phone else None
     full = p.status == "draft" and ctx.role in OWNER
     now = datetime.now(TZ)
     ves = p.amount_ves_cents
@@ -155,9 +156,10 @@ def _payout(ctx: TenantContext, p: RiderPayout, r: RiderProfile, rate: Decimal |
         amount_usd_cents=p.amount_usd_cents,
         amount_ves_cents=ves,
         destination=Destination(
-            cedula=to["cedula"] if full else mask(to["cedula"], 3),
-            phone=phone if full else mask(phone),
-            bank_code=to["bank_code"],
+            cedula=to.cedula if full else mask(to.cedula, 3),
+            phone=phone if full or phone is None else mask(phone),
+            bank_code=to.bank_code,
+            account=to.account if full or to.account is None else mask(to.account),
         ),
         data_changed_recently=p.status == "draft"
         and r.payout_data_changed_at is not None
@@ -166,6 +168,7 @@ def _payout(ctx: TenantContext, p: RiderPayout, r: RiderProfile, rate: Decimal |
         bank_response_code=p.bank_response_code,
         bank_message=p.bank_message,
         review_note=p.review_note,
+        concept=engine.concept(p.idempotency_key) if p.idempotency_key else None,
         can_resolve=_stuck(p),
         sent_at=p.sent_at,
         closed_at=p.closed_at,
@@ -329,19 +332,23 @@ async def refresh(ctx: PanelTenant, batch_id: uuid.UUID) -> BatchOut:
 
 class ResolveIn(BaseModel):
     password: str = Field(max_length=200)
-    outcome: Literal["paid", "failed"]
+    # paid / failed: qué pasó con uno sin respuesta. returned: uno ya pagado cuyo dinero regresó.
+    outcome: Literal["paid", "failed", "returned"]
     reference: str | None = Field(default=None, pattern=r"^\d{4,40}$")
 
 
 @router.post("/items/{payout_id}/resolve", response_model=BatchOut)
 async def resolve(ctx: PanelTenant, payout_id: uuid.UUID, data: ResolveIn) -> BatchOut:
-    """R4 nunca contestó: el dueño miró su banco y dice qué pasó."""
+    """El dueño miró su banco y dice qué pasó con un pago sin respuesta, o que uno pagado regresó."""
     user_id = await _confirm_owner(ctx, data.password)
     await ctx.get_or_404(RiderPayout, payout_id, "Ese pago no existe.")
     if data.outcome == "paid" and not data.reference:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Escribe la referencia que aparece en tu banco.")
     p = await engine.lock_payout(ctx.session, payout_id)
-    if not _stuck(p):
+    if data.outcome == "returned":
+        if p.status != "paid":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Solo se marca como devuelto un pago que ya estaba pagado.")
+    elif not _stuck(p):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Solo se cierra a mano un pago que lleva más de 15 minutos sin respuesta."
         )

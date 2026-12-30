@@ -251,6 +251,22 @@ motorizado los necesita para cerrar. A los 5 intentos fallidos se bloquea, y la 
 a la vista: mientras usa Waze o Google Maps, el cliente ve la última posición. Quien tiene cuenta puede instalar el acceso
 directo desde la lista de entregas.
 
+### 5.11 Cuadre y abonos a motorizados
+
+Con **dueno@laesquina.test**. El banco es simulado: no se mueve dinero.
+
+1. **Equipo → «Motorizados: abonos y comisión»:** edita a «Motorizado La Esquina» y carga su cédula y su teléfono con banco, o
+   una cuenta de 20 dígitos. Si los dígitos de control no cuadran, avisa. También puedes agregar a uno que no usa la app.
+2. **Entrega:** elige la comisión que retienes (porcentaje, monto fijo o ninguna).
+3. Entrega un pedido en efectivo (5.10) y abre **Caja → Motorizados**: dice cuánto debe entregar, ya descontada su ganancia.
+4. «Recibir efectivo» → «Entrega $… y se queda con su ganancia» → «Registrar entrega en caja»: queda «Al día».
+5. «Movimientos» → «Hacer un ajuste»: un bono por lluvia. Ahora la tienda le debe.
+6. «Abonar»: revisa datos, tasa y total, escribe la contraseña y confirma. Queda «Pagado» con su referencia.
+7. En http://localhost:5173/banco elige «Rechazarlos», «Dejarlos en espera» o «Cortar la conexión», y abona otra vez. Un rechazo
+   devuelve el saldo. En espera, el banco simulado puede confirmar o rechazar después.
+8. **moto@laesquina.test** en `/moto` → «Mis ganancias»: su saldo, el efectivo que lleva y sus abonos.
+9. **caja@laesquina.test** ve Caja solo con el cuadre: recibe efectivo, pero no abona. El gerente prepara; el dueño autoriza.
+
 ## 6. Pruebas generales
 
 ### Tienda instalable y sin conexión

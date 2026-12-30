@@ -74,14 +74,15 @@ export default function DevBank() {
   )
 }
 
-type Mode = 'approve' | 'reject' | 'wait'
-type Outcome = 'paid' | 'rejected' | 'returned'
-type Outgoing = { id: string; status: string; amount_ves_cents: number; reference: string | null }
+type Mode = 'approve' | 'reject' | 'wait' | 'timeout'
+type Outcome = 'paid' | 'rejected'
+type Outgoing = { id: string; status: string; amount_ves_cents: number; reference: string | null; can_answer: boolean }
 
 const MODES: [Mode, string][] = [
   ['approve', 'Aprobarlos al momento'],
   ['reject', 'Rechazarlos: datos inválidos'],
-  ['wait', 'No contestar: quedan en espera'],
+  ['wait', 'Dejarlos en espera'],
+  ['timeout', 'Cortar la conexión: se cierran a mano en Caja'],
 ]
 const STATUS: Record<string, string> = {
   processing: 'En espera',
@@ -152,20 +153,13 @@ function Outgoing({ slug }: { slug: string }) {
               {STATUS[p.status] ?? p.status}
               {p.reference && ` · Ref. ${p.reference}`}
             </span>
-            {p.status === 'processing' && (
+            {p.can_answer && (
               <div>
                 <button className="btn btn-primary" onClick={() => answer(p.id, 'paid')}>
                   Confirmar
                 </button>
                 <button className="btn btn-ghost" onClick={() => answer(p.id, 'rejected')}>
                   Rechazar
-                </button>
-              </div>
-            )}
-            {p.status === 'paid' && (
-              <div>
-                <button className="btn btn-ghost" onClick={() => answer(p.id, 'returned')}>
-                  Devolver el dinero
                 </button>
               </div>
             )}

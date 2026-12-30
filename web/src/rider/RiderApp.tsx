@@ -8,6 +8,7 @@ import type { Me } from '../lib/types'
 import ChangePassword from '../panel/ChangePassword'
 import { Login } from '../panel/PanelApp'
 import { isOver, isTransient, keep, riderApi, type Active, type Stage } from './api'
+import Earnings from './Earnings'
 import Ride from './Ride'
 import { useGeoTracker } from './useGeoTracker'
 
@@ -83,6 +84,7 @@ function Team() {
   const logout = () => {
     keep.set('me', null)
     keep.set('view.equipo', null)
+    keep.set('ganancias', null)
     setMe(null)
     void api('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
   }
@@ -102,6 +104,7 @@ function Rides({ token, me, onLogout }: { token: string; me?: Me; onLogout?: () 
   const [problem, setProblem] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
+  const [tab, setTab] = useState<'entregas' | 'ganancias'>('entregas')
   // Cambios de etapa que no pudieron salir por falta de señal, por pedido.
   const [pending, setPending] = useState<Record<string, Pending>>(() => keep.get('pending', {}))
 
@@ -134,6 +137,7 @@ function Rides({ token, me, onLogout }: { token: string; me?: Me; onLogout?: () 
 
   const orders = data?.orders ?? []
   const open = orders.find((o) => o.id === openId) ?? (orders.length === 1 ? orders[0] : null)
+  const showing = tab === 'ganancias' && me ? null : open
   // Mientras mira la lista, se sigue transmitiendo la entrega que va en camino.
   const tracked = open ?? orders.find((o) => o.status === 'on_the_way') ?? null
 
@@ -224,20 +228,20 @@ function Rides({ token, me, onLogout }: { token: string; me?: Me; onLogout?: () 
     )
   }
 
-  if (open) {
+  if (showing) {
     return (
       <Ride
-        key={open.id}
-        order={open}
+        key={showing.id}
+        order={showing}
         gps={gps}
         sharing={sharing}
         onShare={(on) => {
           setProblem(null)
           setSharing(on)
         }}
-        pending={pending[open.id] ?? null}
+        pending={pending[showing.id] ?? null}
         problem={problem}
-        onAdvance={(p) => advance(open.id, p)}
+        onAdvance={(p) => advance(showing.id, p)}
         onBack={orders.length > 1 ? () => setOpenId(null) : undefined}
         onLogout={onLogout}
       />
@@ -249,7 +253,7 @@ function Rides({ token, me, onLogout }: { token: string; me?: Me; onLogout?: () 
       <header>
         <div>
           <p>{data.rider_name}</p>
-          <h1>Tus entregas</h1>
+          <h1>{tab === 'ganancias' ? 'Mis ganancias' : 'Tus entregas'}</h1>
         </div>
         {onLogout && (
           <button type="button" className="btn btn-ghost" onClick={onLogout}>
@@ -257,12 +261,24 @@ function Rides({ token, me, onLogout }: { token: string; me?: Me; onLogout?: () 
           </button>
         )}
       </header>
+      {me && (
+        <div className="seg" role="group" aria-label="Qué ver">
+          <button type="button" aria-pressed={tab === 'entregas'} onClick={() => setTab('entregas')}>
+            Entregas{orders.length > 0 && ` (${orders.length})`}
+          </button>
+          <button type="button" aria-pressed={tab === 'ganancias'} onClick={() => setTab('ganancias')}>
+            Mis ganancias
+          </button>
+        </div>
+      )}
       {problem && (
         <p className="form-error" role="alert">
           {problem}
         </p>
       )}
-      {orders.length === 0 ? (
+      {tab === 'ganancias' ? (
+        <Earnings />
+      ) : orders.length === 0 ? (
         <div className="rider-empty">
           <h2>No tienes entregas asignadas</h2>
           <p>Cuando el restaurante te asigne una, aparece aquí sola.</p>

@@ -3,7 +3,6 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, usePa
 import { api, ApiError, SESSION_EXPIRED } from '../lib/api'
 import { onColor } from '../lib/format'
 import type { Me } from '../lib/types'
-import CashPanel from './CashPanel'
 import ChangePassword from './ChangePassword'
 import Home from './Home'
 import {
@@ -33,6 +32,7 @@ const AdminTenants = lazy(() => import('../admin/AdminTenants'))
 const StoreSettings = lazy(() => import('./StoreSettings'))
 const DeliverySettings = lazy(() => import('./DeliverySettings'))
 const MenuStudio = lazy(() => import('./MenuStudio'))
+const CashPage = lazy(() => import('./CashPage'))
 const TeamSettings = lazy(() => import('./TeamSettings'))
 
 /** El panel usa su propia paleta (tinta y rojo); la tienda conserva la suya. */
@@ -363,7 +363,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const nav: NavItem[] = [
     { to: base, label: 'Inicio', icon: <IconHome />, show: manager, end: true },
     { to: `${base}/pedidos`, label: 'Pedidos', icon: <IconOrders />, show: true },
-    { to: `${base}/caja`, label: 'Caja', icon: <IconCash />, show: manager },
+    { to: `${base}/caja`, label: 'Caja', icon: <IconCash />, show: canSeePayments(role) },
     { to: `${base}/pagos`, label: 'Pagos', icon: <IconPayments />, show: canSeePayments(role) },
     { to: `${base}/menu`, label: 'Menú', icon: <IconMenu />, show: true },
     { to: `${base}/mi-tienda`, label: 'Mi tienda', icon: <IconStore />, show: manager },
@@ -452,12 +452,12 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <Route
               path="caja"
               element={
-                !manager ? (
+                !canSeePayments(role) ? (
                   toOrders
                 ) : !plan ? (
                   <div className="skeleton-row tall" aria-busy="true" />
                 ) : includes(plan, 'cash') ? (
-                  <CashPanel slug={slug} />
+                  lazyPage(<CashPage slug={slug} role={role} />)
                 ) : (
                   <Upgrade
                     title="La caja del día viene con el plan Crece"
@@ -479,7 +479,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
             <Route path="entrega" element={manager ? lazyPage(<DeliverySettings slug={slug} plan={plan} storeName={name} />) : toOrders} />
             <Route
               path="equipo"
-              element={manager ? lazyPage(<TeamSettings slug={slug} role={role} storeName={name} />) : toOrders}
+              element={manager ? lazyPage(<TeamSettings slug={slug} role={role} storeName={name} riders={includes(plan, 'cash')} />) : toOrders}
             />
             <Route path="*" element={<Navigate to={base} replace />} />
           </Routes>

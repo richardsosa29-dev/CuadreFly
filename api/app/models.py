@@ -650,6 +650,4 @@ class R4Credentials(TenantScoped, Timestamps, Base):
     uuid_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     commerce_phone: Mapped[str] = mapped_column(String(20))
     commerce_rif: Mapped[str | None] = mapped_column(String(20))
-    # Cuenta desde la que esta tienda paga a sus motorizados. Sin ella no puede pagar por R4.
-    payout_origin_account_enc: Mapped[str | None] = mapped_column(Text)
     last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

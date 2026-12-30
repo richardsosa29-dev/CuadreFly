@@ -14,7 +14,8 @@ from ..db import get_session
 from ..r4.reconcile import process_event, store_event, tenant_for_token
 from ..ratelimit import client_ip
 
-router = APIRouter(prefix="/r4", tags=["r4"])
+# Se publica en /r4/… y también en la raíz: la guía muestra las direcciones como https://dominio/R4consulta.
+router = APIRouter(tags=["r4"])
 
 
 def _check_ip(request: Request) -> None:
@@ -45,8 +46,9 @@ async def ingest(
     event = await store_event(session, kind, payload, tenant_id)
     if event is not None and kind in ("notifica", "simf"):
         background.add_task(process_event, event.id)
-    # Siempre «true»: no se rechazan pagos que el comercio recibe por otras vías.
-    return {"status": True}
+    # Siempre que sí: no se rechazan pagos que el comercio recibe por otras vías. Cada servicio espera su propia
+    # palabra, y sin «abono» R4 devolvería el dinero al cliente (guía, sección 2.1).
+    return {"abono": True} if kind == "notifica" else {"status": True}
 
 
 @router.post("/R4consulta")

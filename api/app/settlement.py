@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .models import Order, RiderLedgerEntry, RiderProfile, Tenant, User
+from .money import usd_to_bs_cents
 from .orders import CASH_METHODS
 
 CommissionKind = Literal["none", "percent", "fixed"]
@@ -177,6 +178,11 @@ def cash_value(held: Cash, cents: int) -> int:
         return held.value_usd_cents
     share = Decimal(held.value_usd_cents) * cents / held.cents
     return int(share.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def in_bs(usd_cents: int, rate: Decimal) -> int:
+    """Un saldo en Bs. El redondeo es el mismo para lo que se paga y para lo que se debe."""
+    return usd_to_bs_cents(usd_cents, rate) if usd_cents >= 0 else -usd_to_bs_cents(-usd_cents, rate)
 
 
 def keep_cash(rider: RiderProfile, balance: Balance, user_id: uuid.UUID | None, reason: str) -> list[RiderLedgerEntry]:

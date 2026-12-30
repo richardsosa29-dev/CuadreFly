@@ -8,17 +8,15 @@ import json
 import re
 import uuid
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 
 from ..crypto import decrypt, encrypt, mask
 from ..hours import TZ
 from ..models import AuditEvent, Order, RiderLedgerEntry, RiderProfile, User
-from ..money import usd_to_bs_cents
 from ..orders import format_phone, normalize_cedula, normalize_phone
 from ..plans import require
 from ..rates import current_rate, rate_str
@@ -28,6 +26,7 @@ from ..settlement import (
     Currency,
     balances,
     cash_value,
+    in_bs,
     keep_cash,
     lock_rider,
     record_delivery,
@@ -82,6 +81,7 @@ class RiderOut(BaseModel):
     cedula: str | None
     phone: str | None
     bank_code: str | None
+    account: str | None
     payout_enabled: bool
     # None: usa la comisión de la tienda.
     commission_kind: CommissionKind | None
@@ -89,11 +89,13 @@ class RiderOut(BaseModel):
 
 
 class PayoutData(BaseModel):
-    """Pago Móvil del motorizado. Se guarda cifrado."""
+    """A dónde se le paga: un teléfono con su banco, o una cuenta de 20 dígitos. Se guarda cifrado."""
 
+    method: Literal["phone", "account"] = "phone"
     cedula_rif: str = Field(max_length=15)
-    phone_pagomovil: str = Field(max_length=20)
-    bank_code: str = Field(max_length=4)
+    phone_pagomovil: str | None = Field(default=None, max_length=20)
+    bank_code: str | None = Field(default=None, max_length=4)
+    account: str | None = Field(default=None, max_length=30)
 
     @field_validator("cedula_rif")
     @classmethod
@@ -103,20 +105,33 @@ class PayoutData(BaseModel):
             raise ValueError("Escribe la cédula o el RIF así: V-12345678")
         return found
 
-    @field_validator("phone_pagomovil")
-    @classmethod
-    def _phone(cls, v: str) -> str:
-        found = normalize_phone(v)
-        if found is None or found.startswith("582"):  # un fijo no recibe Pago Móvil
+    @model_validator(mode="after")
+    def _where(self) -> "PayoutData":
+        if self.method == "account":
+            digits = re.sub(r"[\s-]", "", self.account or "")
+            if not re.fullmatch(r"01\d{18}", digits):
+                raise ValueError("La cuenta tiene 20 dígitos y empieza por 01")
+            self.account, self.bank_code, self.phone_pagomovil = digits, digits[:4], None
+            return self
+        phone = normalize_phone(self.phone_pagomovil or "")
+        if phone is None or phone.startswith("582"):  # un fijo no recibe pagos
             raise ValueError("Escribe un celular venezolano, por ejemplo 0412-555-1234")
-        return found
-
-    @field_validator("bank_code")
-    @classmethod
-    def _bank(cls, v: str) -> str:
-        if not BANK_RE.match(v.strip()):
+        if not BANK_RE.match((self.bank_code or "").strip()):
             raise ValueError("El código del banco tiene 4 dígitos, por ejemplo 0102")
-        return v.strip()
+        self.phone_pagomovil, self.bank_code, self.account = phone, (self.bank_code or "").strip(), None
+        return self
+
+    def packed(self) -> str:
+        return encrypt(
+            json.dumps(
+                {
+                    "cedula": self.cedula_rif,
+                    "phone": self.phone_pagomovil,
+                    "bank_code": self.bank_code,
+                    "account": self.account,
+                }
+            )
+        )
 
 
 class Commission(BaseModel):
@@ -154,8 +169,9 @@ def _rider(r: RiderProfile) -> RiderOut:
         has_account=r.user_id is not None,
         is_active=r.is_active,
         cedula=mask(data["cedula"], 3) if data else None,
-        phone=mask(format_phone(data["phone"])) if data else None,
+        phone=mask(format_phone(data["phone"])) if data.get("phone") else None,
         bank_code=data.get("bank_code"),
+        account=mask(data["account"]) if data.get("account") else None,
         payout_enabled=r.payout_enabled,
         commission_kind=r.commission_kind,  # type: ignore[arg-type]
         commission_value=r.commission_value,
@@ -190,16 +206,13 @@ async def edit_rider(ctx: PanelTenant, rider_id: uuid.UUID, data: RiderPatch) ->
     if data.is_active is not None:
         r.is_active = data.is_active
     if data.payout is not None:
-        p = data.payout
-        r.payout_data_enc = encrypt(
-            json.dumps({"cedula": p.cedula_rif, "phone": p.phone_pagomovil, "bank_code": p.bank_code})
-        )
+        r.payout_data_enc = data.payout.packed()
         r.payout_data_changed_at = datetime.now(TZ)
     if data.payout_enabled is not None:
         r.payout_enabled = data.payout_enabled
     if r.payout_enabled and r.payout_data_enc is None:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "Carga primero la cédula, el teléfono y el banco del motorizado."
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Carga primero la cédula y el teléfono o la cuenta del motorizado."
         )
     if "commission" in sent:
         r.commission_kind = data.commission.kind if data.commission else None
@@ -299,7 +312,7 @@ async def summary(ctx: PanelTenant, start: FromDay = None, end: ToDay = None) ->
                 earned_usd_cents=d.earned if d else 0,
                 cash=_cash(b),
                 net_usd_cents=b.net_usd_cents,
-                net_bs_cents=_in_bs(b.net_usd_cents, rate.rate) if rate else None,
+                net_bs_cents=in_bs(b.net_usd_cents, rate.rate) if rate else None,
             )
         )
     loose = await ctx.session.execute(
@@ -326,11 +339,6 @@ async def summary(ctx: PanelTenant, start: FromDay = None, end: ToDay = None) ->
             for o in loose.scalars()
         ],
     )
-
-
-def _in_bs(usd_cents: int, rate: Decimal) -> int:
-    # El redondeo es el mismo para lo que se paga y para lo que se debe.
-    return usd_to_bs_cents(usd_cents, rate) if usd_cents >= 0 else -usd_to_bs_cents(-usd_cents, rate)
 
 
 def _cash(b: Balance) -> CashHeld:

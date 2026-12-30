@@ -5,6 +5,7 @@ import DeliveryMapSettings from './DeliveryMapSettings'
 import { cents, money, Toggle } from './fields'
 import { includes, Upgrade, upgradeLink, type PlanInfo } from './plan'
 
+type Commission = 'none' | 'percent' | 'fixed'
 type Zone = { id?: string; name: string; fee_usd_cents: number; eta_minutes: number; is_active: boolean }
 type Hours = { weekday: number; opens_at: string; closes_at: string }
 type Delivery = {
@@ -21,6 +22,8 @@ type Delivery = {
   whatsapp: string | null
   address: string | null
   delivery_pin_enabled: boolean
+  rider_commission_kind: Commission
+  rider_commission_value: number
   zones: Zone[]
   hours: Hours[]
   notes?: string[]
@@ -29,7 +32,8 @@ type Delivery = {
 // Lo que se edita en pantalla: montos como texto («1,50») para escribir con coma.
 type ZoneDraft = { key: string; id?: string; name: string; fee: string; eta: string; is_active: boolean }
 type Range = { key: string; opens: string; closes: string }
-type Draft = Omit<Delivery, 'zones' | 'hours' | 'min_order_usd_cents' | 'free_delivery_from_usd_cents' | 'notes'> & {
+type Draft = Omit<Delivery, 'zones' | 'hours' | 'min_order_usd_cents' | 'free_delivery_from_usd_cents' | 'rider_commission_value' | 'notes'> & {
+  commission: string
   minOrder: string
   freeFrom: string
   zones: ZoneDraft[]
@@ -56,6 +60,8 @@ function toDraft(d: Delivery): Draft {
     whatsapp: d.whatsapp ?? '',
     address: d.address ?? '',
     delivery_pin_enabled: d.delivery_pin_enabled,
+    rider_commission_kind: d.rider_commission_kind,
+    commission: money(d.rider_commission_value || null),
     minOrder: money(d.min_order_usd_cents || null),
     freeFrom: money(d.free_delivery_from_usd_cents),
     zones: d.zones.map((z) => ({
@@ -76,6 +82,10 @@ function toPayload(d: Draft): { payload?: Omit<Delivery, 'notes'>; problem?: str
   const freeFrom = cents(d.freeFrom)
   if (Number.isNaN(minOrder)) return { problem: 'Revisa el pedido mínimo: escribe un monto como 5,00.' }
   if (Number.isNaN(freeFrom)) return { problem: 'Revisa «delivery gratis desde»: escribe un monto como 25,00.' }
+  // Tanto el % como los $ se guardan en centésimas: 10 % es 1000 y $0,50 es 50.
+  const commission = d.rider_commission_kind === 'none' ? 0 : cents(d.commission)
+  if (commission == null || Number.isNaN(commission) || commission > 10000)
+    return { problem: 'Revisa la comisión por entrega: escribe un número como 10 o 0,50.' }
   const zones: Zone[] = []
   for (const z of d.zones) {
     const fee = cents(z.fee)
@@ -101,6 +111,8 @@ function toPayload(d: Draft): { payload?: Omit<Delivery, 'notes'>; problem?: str
       whatsapp: d.whatsapp?.trim() || null,
       address: d.address?.trim() || null,
       delivery_pin_enabled: d.delivery_pin_enabled,
+      rider_commission_kind: d.rider_commission_kind,
+      rider_commission_value: commission,
       min_order_usd_cents: minOrder ?? 0,
       free_delivery_from_usd_cents: freeFrom,
       zones,
@@ -349,6 +361,40 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
                   label="Pedir un código al entregar"
                   hint="El cliente ve un código de 4 dígitos en su pedido y se lo da al motorizado al recibir. No aplica a los pedidos que carga la caja."
                 />
+              )}
+              {includes(plan, 'cash') && (
+                <div className="field-pair">
+                  <label className="field">
+                    <span>Comisión que retienes al motorizado</span>
+                    <select
+                      value={draft.rider_commission_kind}
+                      onChange={(e) => set('rider_commission_kind', e.target.value as Commission)}
+                    >
+                      <option value="none">Ninguna: la tarifa es toda suya</option>
+                      <option value="percent">Un porcentaje de la tarifa</option>
+                      <option value="fixed">Un monto fijo por entrega</option>
+                    </select>
+                  </label>
+                  {draft.rider_commission_kind !== 'none' && (
+                    <label className="field">
+                      <span>{draft.rider_commission_kind === 'percent' ? 'Porcentaje' : 'Monto por entrega'}</span>
+                      <span className={draft.rider_commission_kind === 'percent' ? 'input-suffix' : 'input-prefix'}>
+                        {draft.rider_commission_kind === 'fixed' && '$'}
+                        <input
+                          inputMode="decimal"
+                          value={draft.commission}
+                          onChange={(e) => set('commission', e.target.value)}
+                          placeholder={draft.rider_commission_kind === 'percent' ? '10' : '0,50'}
+                        />
+                        {draft.rider_commission_kind === 'percent' && '%'}
+                      </span>
+                    </label>
+                  )}
+                  <p className="hint">
+                    Se calcula sobre la tarifa completa, aunque el cliente reciba el delivery gratis. Puedes poner una distinta
+                    a cada motorizado en «Equipo».
+                  </p>
+                </div>
               )}
             </>
           )}

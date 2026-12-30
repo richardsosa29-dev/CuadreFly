@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import TempPasswordDialog from '../admin/TempPasswordDialog'
 import { api, ApiError } from '../lib/api'
 import { EmailCodeCard } from './LoginCode'
+import RiderAccounts from './RiderAccounts'
 import { ROLE_LABELS, type Role } from './roles'
 import './settings.css'
 
@@ -29,7 +30,17 @@ const ROLE_HINTS: Record<StaffRole, string> = {
 }
 
 /** «Equipo»: quién entra al panel de la tienda y con qué puesto. La API aplica las mismas reglas. */
-export default function TeamSettings({ slug, role, storeName }: { slug: string; role: Role; storeName: string }) {
+export default function TeamSettings({
+  slug,
+  role,
+  storeName,
+  riders,
+}: {
+  slug: string
+  role: Role
+  storeName: string
+  riders: boolean
+}) {
   const [team, setTeam] = useState<Team | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [secret, setSecret] = useState<Secret | null>(null)
@@ -126,6 +137,8 @@ export default function TeamSettings({ slug, role, storeName }: { slug: string; 
           <p className="hint">Como gerente puedes agregar y cambiar a caja, cocina y motorizados. Los dueños y gerentes los maneja el dueño.</p>
         )}
       </section>
+
+      {riders && <RiderAccounts slug={slug} refresh={team.members.length} />}
 
       <EmailCodeCard />
 

@@ -24,7 +24,7 @@ from ..hours import TZ
 from ..models import Order, R4Credentials, RiderPayout, Tenant
 from ..orders import normalize_cedula, normalize_phone
 from ..r4 import simulator
-from ..r4.adapter import cents_to_r4
+from ..r4.adapter import cents_to_r4, phone_to_r4
 from .r4_webhooks import ingest
 
 router = APIRouter(prefix="/api/dev/r4", tags=["simulador R4"])
@@ -85,15 +85,16 @@ async def simulate_pago_movil(
     await ingest(
         session,
         "consulta",
-        {"IdCliente": cedula, "Monto": amount, "TelefonoComercio": cred.commerce_phone},
+        {"IdCliente": cedula[1:], "Monto": amount, "TelefonoComercio": cred.commerce_phone},
         token,
         background,
     )
     notifica = {
         "IdComercio": tenant.rif,
         "TelefonoComercio": cred.commerce_phone,
-        "TelefonoEmisor": payer_phone,
-        "BancoEmisor": data.payer_bank,
+        "TelefonoEmisor": phone_to_r4(payer_phone),
+        "BancoEmisor": data.payer_bank.removeprefix("0"),
+        "CodigoRed": "00",
         "Monto": amount,
         "Referencia": reference,
         "FechaHora": datetime.now(TZ).isoformat(),
@@ -109,7 +110,7 @@ async def simulate_pago_movil(
 
 payouts_router = APIRouter(prefix="/api/dev/r4/payouts", tags=["simulador R4"], dependencies=[Depends(_require_simulator)])
 
-ANSWERS = {"paid": "ACCP", "rejected": "BE01", "returned": "RETURNED"}
+ANSWERS = {"paid": "ACCP", "rejected": "BE01"}
 
 
 class BankMode(BaseModel):
@@ -124,6 +125,7 @@ class SimulatedPayout(BaseModel):
     status: str
     amount_ves_cents: int
     reference: str | None
+    can_answer: bool  # si se cortó la conexión, el banco no tiene qué contestar
 
 
 class BankOut(BaseModel):
@@ -154,7 +156,10 @@ async def simulated_payouts(slug: str, session: Annotated[AsyncSession, Depends(
     return BankOut(
         mode=await simulator.get_mode(tenant.id),
         payouts=[
-            SimulatedPayout(id=p.id, status=p.status, amount_ves_cents=p.amount_ves_cents or 0, reference=p.r4_reference)
+            SimulatedPayout(
+                id=p.id, status=p.status, amount_ves_cents=p.amount_ves_cents or 0, reference=p.r4_reference,
+                can_answer=p.status == "processing" and p.r4_operation_id is not None,
+            )
             for p in rows.scalars()
         ],
     )
@@ -168,7 +173,7 @@ async def bank_mode(data: BankMode, session: Annotated[AsyncSession, Depends(get
 
 class BankAnswer(BaseModel):
     slug: str = Field(max_length=63)
-    outcome: Literal["paid", "rejected", "returned"]
+    outcome: Literal["paid", "rejected"]
 
 
 @payouts_router.post("/{payout_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
@@ -181,9 +186,9 @@ async def bank_answer(
     """El banco decide después: manda el aviso /SIMF por la misma ruta que usaría R4."""
     tenant, cred = await _connected(session, data.slug)
     p = await session.get(RiderPayout, payout_id)
-    if p is None or p.tenant_id != tenant.id or p.idempotency_key is None:
+    if p is None or p.tenant_id != tenant.id or p.r4_operation_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ese pago no existe.")
-    notice = await simulator.answer(p.idempotency_key, ANSWERS[data.outcome])
+    notice = await simulator.answer(p.r4_operation_id, ANSWERS[data.outcome])
     if notice is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "El banco simulado ya no recuerda ese pago.")
     await ingest(session, "simf", notice, decrypt(cred.uuid_token_enc), background)

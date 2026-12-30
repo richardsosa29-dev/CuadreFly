@@ -6,7 +6,7 @@ import { WhatsAppIcon } from '../store/StorePage'
 import { IconClose } from './icons'
 
 type Link = { path: string; map: OrderMap | null; simulator: boolean }
-type Rider = { user_id: string; name: string; open_orders: number }
+type Rider = { rider_id: string; user_id: string | null; name: string; open_orders: number }
 
 /** Quién lleva el pedido: alguien del equipo, o cualquiera con un enlace. Y su recorrido en vivo. */
 export default function DriverDialog({
@@ -74,11 +74,14 @@ export default function DriverDialog({
       await api(`${panel}/orders/${order.id}/rider`, {
         method: 'POST',
         auth: true,
-        body: JSON.stringify({ user_id: rider?.user_id ?? null }),
+        body: JSON.stringify({ rider_id: rider?.rider_id ?? null }),
       })
-      setAssigned(rider?.user_id ?? null)
+      setAssigned(rider?.rider_id ?? null)
       await load()
-      return rider ? `Lo lleva ${rider.name}. Ya le aparece en su teléfono.` : 'El pedido quedó sin motorizado asignado.'
+      if (!rider) return 'El pedido quedó sin motorizado asignado.'
+      return rider.user_id
+        ? `Lo lleva ${rider.name}. Ya le aparece en su teléfono.`
+        : `Lo lleva ${rider.name}. No tiene cuenta: envíale el enlace.`
     })
 
   const revoke = () =>
@@ -134,21 +137,24 @@ export default function DriverDialog({
           {link && (
             <>
               <section className="driver-block" aria-labelledby="driver-team">
-                <h3 id="driver-team">Alguien de tu equipo</h3>
+                <h3 id="driver-team">¿Quién lo lleva?</h3>
                 {riders?.length ? (
                   <ul className="driver-team">
                     {riders.map((r) => (
-                      <li key={r.user_id}>
+                      <li key={r.rider_id}>
                         <button
                           type="button"
-                          className={`choice ${assigned === r.user_id ? 'selected' : ''}`}
-                          aria-pressed={assigned === r.user_id}
+                          className={`choice ${assigned === r.rider_id ? 'selected' : ''}`}
+                          aria-pressed={assigned === r.rider_id}
                           disabled={busy}
-                          onClick={() => void assign(assigned === r.user_id ? null : r)}
+                          onClick={() => void assign(assigned === r.rider_id ? null : r)}
                         >
-                          <span className="choice-main">{r.name}</span>
+                          <span className="choice-main">
+                            {r.name}
+                            {!r.user_id && <small>Sin cuenta: recibe el enlace</small>}
+                          </span>
                           <span className="choice-side">
-                            {assigned === r.user_id
+                            {assigned === r.rider_id
                               ? 'Lleva este pedido'
                               : r.open_orders
                                 ? `${r.open_orders} ${r.open_orders === 1 ? 'entrega abierta' : 'entregas abiertas'}`
@@ -163,10 +169,10 @@ export default function DriverDialog({
                 )}
               </section>
               <section className="driver-block" aria-labelledby="driver-link">
-                <h3 id="driver-link">Alguien sin cuenta</h3>
+                <h3 id="driver-link">Enlace para quien no tiene cuenta</h3>
                 <p className="hint">
                   El enlace muestra la dirección y el teléfono del cliente: mándalo solo a quien lleva el pedido. Vence al
-                  entregar o a las 12 horas.
+                  entregar o a las 12 horas. Si no lo eliges arriba, su ganancia queda pendiente en Caja.
                 </p>
                 <div className="driver-share">
                   <a className="btn btn-primary" href={share} target="_blank" rel="noreferrer">

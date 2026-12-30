@@ -30,13 +30,29 @@ const TEMPLATE = [
   'Bebidas;Papelón con limón;2,00;;si;',
 ].join('\r\n')
 
-/** Descarga la plantilla: UTF-8 con BOM y «;», que es lo que Excel en español abre bien. */
+/** Descarga la plantilla para llenarla en Excel. */
 export function downloadTemplate(): void {
-  const blob = new Blob(['﻿' + TEMPLATE + '\r\n'], { type: 'text/csv;charset=utf-8' })
+  save('plantilla-menu-cuadrefly.csv', TEMPLATE)
+}
+
+/** Descarga una tabla. Un texto que empieza como fórmula lleva un apóstrofo: Excel lo ejecutaría al abrir. */
+export function downloadCsv(filename: string, rows: (string | number | null)[][]): void {
+  const cell = (v: string | number | null) => {
+    if (v === null) return ''
+    if (typeof v === 'number') return String(v).replace('.', ',')
+    const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v
+    return /[;"\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+  }
+  save(filename, rows.map((r) => r.map(cell).join(';')).join('\r\n'))
+}
+
+/** UTF-8 con BOM y «;», que es lo que Excel en español abre bien. */
+function save(filename: string, text: string): void {
+  const blob = new Blob(['\uFEFF' + text + '\r\n'], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = 'plantilla-menu-cuadrefly.csv'
+  a.download = filename
   document.body.appendChild(a)
   a.click()
   a.remove()

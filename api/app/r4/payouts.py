@@ -7,7 +7,8 @@
   se amarran los asientos que cubre. Desde aquí ese dinero no se puede volver a pagar.
 - `processing`: se le pidió a R4. Se marca ANTES de llamar: si la app se cae a mitad, el pago queda en
   espera y se consulta; nunca se reenvía.
-- `failed`: el banco lo rechazó y el saldo volvió. `reversed`: se había pagado y el banco lo devolvió.
+- `failed`: el banco lo rechazó y el saldo volvió. `reversed`: se había pagado y el dinero regresó; R4 no
+  tiene un aviso para eso, así que lo marca el dueño.
 
 El lote resume a sus pagos; si terminaron distinto queda `partial`.
 
@@ -43,7 +44,7 @@ from ..models import (
 from ..money import usd_to_bs_cents
 from ..rates import current_rate, rate_str
 from ..settlement import Balance, balances, keep_cash, lock_rider
-from .adapter import PayoutResult, R4Adapter, parse_payout_notice
+from .adapter import PayoutResult, PayoutTo, R4Adapter, parse_payout
 from .simulator import SimulatedR4
 
 log = logging.getLogger(__name__)
@@ -66,14 +67,24 @@ def available(cred: R4Credentials | None) -> bool:
     """Si esta tienda puede pagar por R4 ahora mismo."""
     if cred is None or not settings.r4_payouts_on:
         return False
-    return settings.r4_mode == "simulator" or cred.payout_origin_account_enc is not None
+    # Las credenciales de la demo no sirven contra el R4 de verdad.
+    return settings.r4_mode == "simulator" or cred.environment != "simulator"
 
 
 def client_for(cred: R4Credentials) -> R4Adapter | SimulatedR4:
     if settings.r4_mode == "simulator":
         return SimulatedR4(cred.tenant_id)
-    assert cred.payout_origin_account_enc is not None
-    return R4Adapter(decrypt(cred.commerce_token_enc), decrypt(cred.payout_origin_account_enc))
+    return R4Adapter(decrypt(cred.commerce_token_enc))
+
+
+def destination(enc: str) -> PayoutTo:
+    d = json.loads(decrypt(enc))
+    return PayoutTo(cedula=d["cedula"], phone=d.get("phone"), bank_code=d.get("bank_code"), account=d.get("account"))
+
+
+def concept(key: str) -> str:
+    """Lo que se lee en el estado de cuenta: sirve para encontrar a mano un pago que quedó sin respuesta."""
+    return f"MOTO {key[2:10].upper()}"
 
 
 async def payout_rate(session: AsyncSession) -> ExchangeRate:
@@ -91,7 +102,7 @@ def why_not(rider: RiderProfile, balance: Balance) -> str | None:
     if balance.net_usd_cents <= 0:
         return "No tiene saldo a favor."
     if not rider.payout_enabled or rider.payout_data_enc is None:
-        return "Falta activar su Pago Móvil o cargar sus datos."
+        return "Falta cargar sus datos de pago o activarlos."
     return None
 
 
@@ -268,16 +279,13 @@ async def send(payout_id: uuid.UUID) -> None:
             return
         assert cred is not None and p.idempotency_key and p.amount_ves_cents
         r4 = client_for(cred)
-        to = json.loads(decrypt(p.destination_enc))
+        to = destination(p.destination_enc)
         key, amount = p.idempotency_key, p.amount_ves_cents
         p.status, p.sent_at = "processing", datetime.now(TZ)
         await _sum_up(session, p.batch_id)
         await session.commit()
     try:
-        result = await r4.send_pagomovil_payout(
-            key=key, amount_bs_cents=amount, cedula=to["cedula"], phone=to["phone"], bank_code=to["bank_code"],
-            concept="Pago de carreras",
-        )  # fmt: skip
+        result = await r4.send_payout(key=key, amount_bs_cents=amount, to=to, concept=concept(key))
     except Exception as exc:  # noqa: BLE001 - sin respuesta clara no se sabe si salió: queda en espera
         log.warning("R4 no contestó el pago %s (%s)", payout_id, type(exc).__name__)
         result = PayoutResult("processing", code="SIN_RESPUESTA", message="R4 no contestó. Esperamos su aviso.")
@@ -309,8 +317,34 @@ async def _apply(payout_id: uuid.UUID, result: PayoutResult) -> None:
     async with SessionLocal() as session:
         p = await lock_payout(session, payout_id)
         await settle(session, p, result)
+        if p.status == "processing" and p.r4_operation_id:
+            # El aviso pudo llegar antes que la respuesta, cuando aún no se sabía el uuid.
+            early = await session.execute(
+                select(R4Event.payload).where(
+                    R4Event.tenant_id == p.tenant_id,
+                    R4Event.kind == "simf",
+                    R4Event.payload["id"].astext == p.r4_operation_id,
+                )
+            )
+            for payload in early.scalars():
+                await settle(session, p, parse_payout(payload))
+        # Un rechazo sin identificador que llegó en ese mismo rato pudo ser de este: se pregunta.
+        maybe_rejected = p.status == "processing" and p.r4_operation_id and (
+            await session.execute(
+                select(R4Event.id)
+                .where(
+                    R4Event.tenant_id == p.tenant_id,
+                    R4Event.kind == "simf",
+                    R4Event.received_at >= p.sent_at,
+                    R4Event.payload["id"].astext.is_(None),
+                )
+                .limit(1)
+            )
+        ).first()
         await session.commit()
         await announce(p)
+    if maybe_rejected:
+        await check(payout_id)
 
 
 async def lock_payout(session: AsyncSession, payout_id: uuid.UUID) -> RiderPayout:
@@ -384,21 +418,32 @@ async def _sum_up(session: AsyncSession, batch_id: uuid.UUID) -> None:
 
 
 async def process_notice(session: AsyncSession, event: R4Event) -> None:
-    """/SIMF de un pago saliente. Los avisos de otras operaciones se guardan y ya."""
-    notice = parse_payout_notice(event.payload)
+    """/SIMF: el resultado de un pago que estaba en espera."""
+    result = parse_payout(event.payload)
+    if result.operation_id is None:
+        # Los rechazos llegan sin decir de cuál operación son: se pregunta por las que esperan.
+        await check_waiting(session, event.tenant_id)  # type: ignore[arg-type]
+        return
     found = await session.execute(
         select(RiderPayout.id).where(
-            RiderPayout.tenant_id == event.tenant_id, RiderPayout.idempotency_key == notice.key
+            RiderPayout.tenant_id == event.tenant_id, RiderPayout.r4_operation_id == result.operation_id
         )
     )
     pid = found.scalar_one_or_none()
-    if pid is None:
+    if pid is None:  # de otro servicio, o llegó antes que la respuesta (lo recoge _apply)
         return
     p = await lock_payout(session, pid)
-    if notice.amount_bs_cents is not None and notice.amount_bs_cents != p.amount_ves_cents:
-        p.review_note = "R4 avisó un monto distinto al de este pago. Revisa el banco antes de cerrarlo."
-        await session.commit()
-        return
-    await settle(session, p, notice.result)
+    await settle(session, p, result)
     await session.commit()
     await announce(p)
+
+
+async def check_waiting(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    rows = await session.execute(
+        select(RiderPayout.id)
+        .where(RiderPayout.tenant_id == tenant_id, RiderPayout.status == "processing", RiderPayout.r4_operation_id.is_not(None))
+        .order_by(RiderPayout.sent_at)
+        .limit(50)
+    )
+    for pid in rows.scalars().all():
+        await check(pid)

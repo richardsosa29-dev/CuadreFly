@@ -78,8 +78,11 @@ cf exec api python -m app.seed
 
 Dale a R4 estas direcciones para sus avisos:
 
-- Consulta: `https://cuadrefly.app/r4/R4consulta`
-- Notificación: `https://cuadrefly.app/r4/R4notifica`
+- Consulta: `https://cuadrefly.app/R4consulta`
+- Notificación: `https://cuadrefly.app/R4notifica`
+- Resultado de operaciones en espera: `https://cuadrefly.app/SIMF`
+
+También responden bajo `/r4/…`. El token que R4 manda en `Authorization` es el UUID de cada tienda y dice de cuál es el aviso.
 
 La API solo acepta avisos desde las IP de R4 (`R4_ALLOWED_IPS`). Detrás del túnel la IP real llega en la cabecera `CF-Connecting-IP` (`TRUSTED_IP_HEADER=cf-connecting-ip`, ya puesto en el compose). Por eso la API no debe quedar expuesta sin pasar por Cloudflare: el compose no le publica puertos.
 
@@ -265,33 +268,35 @@ por otro con el mismo esquema (OpenMapTiles); hay que volver a compilar la web. 
 La ubicación del teléfono solo funciona con **https**. El proveedor de rutas recibe dos puntos del mapa, nunca nombres
 ni teléfonos. La posición de la moto se borra al entregar o cancelar.
 
-## 13. Pagos a motorizados por R4
+## 13. Abonos a motorizados por R4
 
-**Mueven dinero real y salen apagados** (`R4_PAYOUTS_ENABLED=false`). Mientras tanto la tienda paga por fuera y el dueño lo
-registra como «pago manual». Con el simulador funcionan completos, en la pantalla `/banco`.
+Salen por **Crédito Inmediato** desde la cuenta R4 de cada tienda, según la Guía de Integración R4 Conecta v3.1:
 
-Antes de encenderlos, confirma con el manual técnico de R4 (todo está en `api/app/r4/adapter.py`):
-
-| Qué | Hoy en el código | Qué confirmar |
+| Destino | Servicio | Qué se firma (HMAC-SHA256 con el token Commerce) |
 |---|---|---|
-| Envío | `R4_DISBURSEMENT_PATH` vacío | Si se paga con `/MBvuelto` o `/CreditoInmediato`, y si permite pagar a terceros |
-| Consulta | `R4_PAYOUT_STATUS_PATH` vacío | Si es `/ConsultarOperaciones` y con qué identificador |
-| Campos | `Id`, `CuentaOrigen`, `Cedula`, `Telefono`, `Banco`, `Monto`, `Concepto` | Nombres y formatos reales |
-| Firma | HMAC-SHA256 del cuerpo en `Authorization` | Qué texto se firma y en qué cabecera va |
-| Repetidos | Se manda una clave única en `Id` | Si R4 la respeta y rechaza un segundo envío |
-| Códigos | `ACCP`/`00` pagado; `51`, `AM04`, `56`, `BE01` rechazado; el resto, en espera | La lista completa y el código de «devuelto» |
-| Aviso | `/SIMF` con `Id`, `Codigo`, `Referencia`, `Monto` | Los campos reales del aviso |
+| Teléfono y banco | `/CreditoInmediato` | Banco + Cédula + Teléfono + Monto |
+| Cuenta de 20 dígitos | `/CICuentas` | Cédula + Cuenta + Monto |
+| Consulta de una operación | `/ConsultarOperaciones` | el `uuid` |
 
-Después:
-1. Carga la cuenta de origen de cada tienda, cifrada, en `r4_credentials.payout_origin_account_enc`. Es de la tienda, no de
-   CuadreFly; sin ella esa tienda no puede pagar. Todavía no hay una pantalla para cargarla.
-2. Pide a R4 que registre la IP fija del servidor: también las llamadas salientes la necesitan.
-3. Pon las direcciones, revisa los topes (`R4_PAYOUT_MAX_USD`, `R4_PAYOUTS_MAX_USD_PER_DAY`), enciende y haz un pago de $1.
+**Mueven dinero real y salen apagados.** Para encenderlos:
+1. R4 entrega el token **Commerce** de la tienda. Se carga cifrado en `r4_credentials` (`commerce_token_enc`) con
+   `environment='production'`. Todavía no hay una pantalla para cargarlo.
+2. Registra la IP fija del servidor en la cuenta R4 de la tienda: Solicitudes, Gestión de IPs (máximo 3).
+3. Pon `R4_MODE=production` y `R4_PAYOUTS_ENABLED=true`, y revisa los topes (`R4_PAYOUT_MAX_USD`, `R4_PAYOUTS_MAX_USD_PER_DAY`).
+4. Haz un abono de $1 a un teléfono tuyo y otro a una cuenta tuya. **La guía no menciona un ambiente de pruebas:** el primero ya es real.
 
-Si R4 no contesta, el pago queda **en espera** y no se reenvía. A los 15 minutos el dueño puede mirar su banco y cerrarlo a mano.
+Pregúntale a R4, porque la guía no lo aclara:
+- La cabecera `Commerce`: ¿es el mismo token con el que se firma? Así está en el código.
+- `/ConsultarOperaciones`: el texto dice `Id` y el ejemplo manda `uuid`. Usamos `uuid`.
+- El aviso `/SIMF` de un rechazo no trae el `id`. Al recibir uno, preguntamos por todos los que están en espera.
+- ¿Hay un ambiente de pruebas, o un aviso cuando el banco devuelve un abono ya hecho?
+
+La petición no lleva un número nuestro: **si se envía dos veces, R4 paga dos veces**. Por eso la app nunca reenvía. Si R4 no
+contesta, el abono queda «Procesando» y a los 15 minutos el dueño lo busca en su banco por el concepto (`MOTO XXXXXXXX`) y lo cierra a mano.
 
 ## Pendiente antes de abrir a clientes
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).
-- Credenciales reales de R4 y confirmar los nombres de campo del aviso con la guía R4 Conecta v3.1 (`api/app/r4/adapter.py`).
+- Credenciales reales de R4 (token Commerce de cada tienda) y una prueba con montos pequeños. Los campos ya siguen la guía R4 Conecta v3.1.
+- Una pantalla para cargar las credenciales R4 de cada tienda.
 - Copias fuera del servidor (paso 7) y un aviso si el servidor se cae (por ejemplo, un monitor gratuito contra `https://cuadrefly.app/api/health`).

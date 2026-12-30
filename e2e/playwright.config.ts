@@ -27,7 +27,7 @@ export default defineConfig({
   projects: [
     { name: 'tienda-android', testMatch: /tienda\.spec/, use: { ...devices['Pixel 7'] } },
     { name: 'tienda-iphone', testMatch: /tienda\.spec/, use: { ...devices['iPhone 13'] } },
-    { name: 'panel', testMatch: /(panel|venta|codigo|plantillas|planes)\.spec/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'panel', testMatch: /(panel|venta|codigo|plantillas|planes|cuadre)\.spec/, use: { ...devices['Desktop Chrome'] } },
     {
       name: 'mapa',
       testMatch: /(delivery|motorizado)\.spec/,

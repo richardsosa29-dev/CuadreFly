@@ -1,14 +1,10 @@
-"""Traducción entre los avisos de R4 Conecta y el modelo de CuadreFly.
+"""Traducción entre R4 Conecta y el modelo de CuadreFly, según la Guía de Integración R4 Conecta v3.1.
 
-IMPORTANTE: los nombres de campo de este archivo son PROVISIONALES. Se armaron con lo que dice la
-especificación (el aviso previo trae cédula, monto y teléfono del comercio; la notificación trae la
-referencia) mientras llega la Guía de Integración R4 Conecta v3.1. Cuando la tengamos, solo cambia
-este archivo y el simulador: la conciliación y la tienda no se tocan.
+Es el único archivo, junto con el simulador, que conoce los nombres de campo, las firmas y los códigos.
 """
 
 import hashlib
 import hmac
-import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -75,6 +71,9 @@ def parse_consulta(payload: dict[str, Any]) -> Consulta:
 
 
 def parse_notifica(payload: dict[str, Any]) -> Notifica:
+    network = str(payload.get("CodigoRed") or "00").strip()
+    if network != "00":
+        raise PayloadError(f"La red no aprobó el pago (código {network[:10]})")
     reference = str(payload.get("Referencia") or "").strip()
     if not reference.isdigit():
         raise PayloadError("Referencia ausente o inválida")
@@ -84,20 +83,24 @@ def parse_notifica(payload: dict[str, Any]) -> Notifica:
             paid_at = datetime.fromisoformat(str(payload["FechaHora"])).astimezone(TZ)
         except ValueError:
             paid_at = None
+    # En una transferencia a número de teléfono, este campo trae la cédula de quien paga (guía, sección 2.1).
+    sender = str(payload.get("TelefonoEmisor") or "").strip()
+    is_cedula = sender[:1].upper() in tuple("VEJPG")
+    bank = str(payload.get("BancoEmisor") or "").strip()
     return Notifica(
         reference=reference,
         amount_bs_cents=_amount(payload.get("Monto")),
-        cedula=_cedula(payload.get("IdCliente")),
-        payer_phone=_phone(payload.get("TelefonoEmisor")),
-        payer_bank=str(payload.get("BancoEmisor") or "")[:4] or None,
+        cedula=_cedula(sender) if is_cedula else _cedula(payload.get("IdCliente")),
+        payer_phone=None if is_cedula else _phone(sender),
+        payer_bank=bank.zfill(4)[:4] if bank else None,  # R4 lo manda sin el cero: «134»
         commerce_phone=_phone(payload.get("TelefonoComercio")),
         paid_at=paid_at,
     )
 
 
-def sign(commerce_token: str, body: bytes) -> str:
-    """Firma HMAC-SHA256 de las llamadas salientes a R4, con el token Commerce del comercio."""
-    return hmac.new(commerce_token.encode(), body, hashlib.sha256).hexdigest()
+def sign(commerce_token: str, *fields: str) -> str:
+    """HMAC-SHA256 en hexadecimal de los campos pegados, con el token Commerce de la tienda como llave."""
+    return hmac.new(commerce_token.encode(), "".join(fields).encode(), hashlib.sha256).hexdigest()
 
 
 def cents_to_r4(cents: int) -> str:
@@ -105,23 +108,47 @@ def cents_to_r4(cents: int) -> str:
     return f"{cents // 100}.{cents % 100:02d}"
 
 
-# --- Pagos salientes -------------------------------------------------------------------------
+def phone_to_r4(phone: str) -> str:
+    """584145551234 -> 04145551234."""
+    return "0" + phone[2:]
+
+
+# --- Pagos salientes: Crédito Inmediato (guía, sección 2.5.1) ------------------------------------
 #
-# Todo lo de aquí abajo es PROVISIONAL hasta tener el manual de R4: la ruta, los nombres de campo, qué
-# se firma y los códigos. La especificación menciona /MBvuelto (Pago Móvil) y /CreditoInmediato.
+# Se elige sobre /MBvuelto porque es para pagar a terceros y devuelve un `uuid` que se puede consultar.
+# La petición NO lleva un identificador nuestro: si se manda dos veces, R4 paga dos veces. Por eso
+# r4/payouts.py marca el pago antes de llamar y nunca lo reenvía.
 #
-# Regla de los códigos: solo se da por rechazado lo que seguro no movió dinero. Ante cualquier duda
-# (sin respuesta, banco fuera de línea, código desconocido) el pago queda en espera y se consulta.
+# Regla de los códigos: solo se da por rechazado lo que seguro no movió dinero. Ante la duda (sin
+# respuesta, banco fuera de línea, duplicado, falla técnica, código desconocido) queda en espera.
 
 Outcome = Literal["paid", "processing", "failed", "returned"]
 
-PAID_CODES = {"00", "ACCP"}
-RETURNED_CODES = {"RETURNED"}
+PAID_CODES = {"ACCP", "00"}
+_DATA = "La cédula no coincide con el titular de esa cuenta o teléfono."
+_OUR_SIDE = "R4 no aceptó las credenciales de la tienda o la IP del servidor. Avísale a soporte."
 REJECTED_CODES = {
-    "51": "La cuenta de la tienda en R4 no tiene saldo suficiente.",
+    "BE01": _DATA,
     "AM04": "La cuenta de la tienda en R4 no tiene saldo suficiente.",
-    "56": "El teléfono no está afiliado a esa cédula en ese banco.",
-    "BE01": "El teléfono no está afiliado a esa cédula en ese banco.",
+    "AM02": "El monto pasa el límite que permite el banco.",
+    "AC01": "El número de cuenta no es correcto.",
+    "AC04": "La cuenta de destino está cerrada.",
+    "AC06": "La cuenta de destino está bloqueada.",
+    "AC09": "La cuenta de destino no recibe bolívares.",
+    "AG01": "El banco no permite este tipo de operación en esa cuenta.",
+    "AG10": "Ese banco está suspendido.",
+    "BE20": "El nombre del beneficiario es muy largo.",
+    "CH20": "El monto no tiene el formato correcto.",
+    "DS02": "La operación se canceló.",
+    "DT03": "Hoy no es día bancario.",
+    "FF05": "R4 no tiene activado este servicio para la tienda.",
+    "FF07": "R4 no tiene activado este servicio para la tienda.",
+    "RC08": "Ese código de banco no existe.",
+    "RJCT": "El banco de destino lo rechazó.",
+    "TM01": "Está fuera del horario permitido.",
+    "08": _OUR_SIDE,
+    "15": _OUR_SIDE,
+    "30": _OUR_SIDE,
 }
 
 
@@ -131,21 +158,22 @@ class PayoutResult:
     code: str | None = None
     message: str | None = None
     reference: str | None = None
-    operation_id: str | None = None
+    operation_id: str | None = None  # el `uuid` de R4
     raw: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
-class PayoutNotice:
-    """/SIMF: resultado de un pago que estaba en espera."""
+class PayoutTo:
+    """A dónde va: un teléfono con su banco, o una cuenta de 20 dígitos."""
 
-    key: str
-    amount_bs_cents: int | None
-    result: PayoutResult
+    cedula: str
+    phone: str | None = None
+    bank_code: str | None = None
+    account: str | None = None
 
 
 # Lo único que se guarda de una respuesta: ni cédula, ni teléfono, ni cuenta.
-_SAFE_FIELDS = ("Id", "IdOperacion", "Codigo", "Mensaje", "Referencia", "Monto", "FechaHora")
+_SAFE_FIELDS = ("id", "uuid", "code", "message", "mensaje", "reference", "success")
 
 
 def sanitize(payload: dict[str, Any]) -> dict[str, Any]:
@@ -153,64 +181,57 @@ def sanitize(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def parse_payout(payload: dict[str, Any]) -> PayoutResult:
-    code = str(payload.get("Codigo") or "").strip().upper()[:20] or None
+    """La respuesta de Crédito Inmediato, la de /ConsultarOperaciones o un aviso /SIMF."""
+    code = str(payload.get("code") or "").strip().upper()[:20] or None
     outcome: Outcome = "processing"
-    message = str(payload.get("Mensaje") or "").strip()[:300] or None
+    # R4 escribe «message» o «mensaje» según el servicio.
+    message = str(payload.get("message") or payload.get("mensaje") or "").strip()[:300] or None
     if code in PAID_CODES:
         outcome = "paid"
-    elif code in RETURNED_CODES:
-        outcome = "returned"
     elif code in REJECTED_CODES:
         outcome, message = "failed", REJECTED_CODES[code]
     return PayoutResult(
         outcome=outcome,
         code=code,
         message=message,
-        reference=str(payload.get("Referencia") or "").strip()[:40] or None,
-        operation_id=str(payload.get("IdOperacion") or "").strip()[:60] or None,
+        reference=str(payload.get("reference") or "").strip()[:40] or None,
+        operation_id=str(payload.get("uuid") or payload.get("id") or "").strip()[:60] or None,
         raw=sanitize(payload),
     )
 
 
-def parse_payout_notice(payload: dict[str, Any]) -> PayoutNotice:
-    key = str(payload.get("Id") or "").strip()
-    if not key:
-        raise PayloadError("Aviso SIMF sin identificador")
-    amount = _amount(payload["Monto"]) if payload.get("Monto") is not None else None
-    return PayoutNotice(key=key, amount_bs_cents=amount, result=parse_payout(payload))
-
-
 class R4Adapter:
-    """Envía pagos desde la cuenta R4 de un comercio."""
+    """Paga desde la cuenta R4 de una tienda: el token Commerce es suyo y R4 sabe qué cuenta le toca."""
 
-    def __init__(self, commerce_token: str, origin_account: str) -> None:
+    def __init__(self, commerce_token: str) -> None:
         self._token = commerce_token
-        self._origin = origin_account
 
-    async def send_pagomovil_payout(
-        self, *, key: str, amount_bs_cents: int, cedula: str, phone: str, bank_code: str, concept: str
-    ) -> PayoutResult:
+    async def send_payout(self, *, key: str, amount_bs_cents: int, to: PayoutTo, concept: str) -> PayoutResult:
+        amount = cents_to_r4(amount_bs_cents)
+        if to.account:
+            return await self._post(
+                "/CICuentas",
+                {"Cedula": to.cedula, "Cuenta": to.account, "Monto": amount, "Concepto": concept},
+                sign(self._token, to.cedula, to.account, amount),
+            )
+        assert to.phone and to.bank_code
+        phone = phone_to_r4(to.phone)
         return await self._post(
-            settings.r4_disbursement_path,
-            {
-                "Id": key,  # si R4 lo respeta, repetir la llamada no paga dos veces
-                "CuentaOrigen": self._origin,
-                "Cedula": cedula,
-                "Telefono": phone,
-                "Banco": bank_code,
-                "Monto": cents_to_r4(amount_bs_cents),
-                "Concepto": concept,
-            },
+            "/CreditoInmediato",
+            {"Banco": to.bank_code, "Cedula": to.cedula, "Telefono": phone, "Monto": amount, "Concepto": concept},
+            sign(self._token, to.bank_code, to.cedula, phone, amount),
         )
 
     async def get_payout_status(self, *, key: str, operation_id: str | None) -> PayoutResult:
-        return await self._post(settings.r4_payout_status_path, {"Id": key, "IdOperacion": operation_id or ""})
+        if not operation_id:  # sin `uuid` R4 no tiene cómo buscarla
+            return PayoutResult("processing")
+        # La guía lo llama «Id» en el texto y en la firma, y «uuid» en el ejemplo de la petición.
+        return await self._post("/ConsultarOperaciones", {"uuid": operation_id}, sign(self._token, operation_id))
 
-    async def _post(self, path: str, payload: dict[str, Any]) -> PayoutResult:
-        body = json.dumps(payload, separators=(",", ":")).encode()
-        headers = {"Content-Type": "application/json", "Authorization": sign(self._token, body)}
-        async with httpx.AsyncClient(base_url=settings.r4_base_url, timeout=20) as http:
-            r = await http.post(path, content=body, headers=headers)
+    async def _post(self, path: str, payload: dict[str, Any], signature: str) -> PayoutResult:
+        headers = {"Authorization": signature, "Commerce": self._token}
+        async with httpx.AsyncClient(base_url=settings.r4_base_url, timeout=30) as http:
+            r = await http.post(path, json=payload, headers=headers)
         if r.status_code >= 500:
             return PayoutResult("processing", code=f"HTTP_{r.status_code}", message="R4 no respondió bien.")
         data = r.json()

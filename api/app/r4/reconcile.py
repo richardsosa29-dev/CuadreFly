@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -45,10 +45,10 @@ async def store_event(
     """Guarda el aviso. Devuelve None si ya se había recibido (reintento de R4)."""
     if kind == "notifica":
         key = f"notifica:{tenant_id}:{payload.get('Referencia')}"
-    elif kind == "simf" and payload.get("Id"):
-        # Una operación puede avisar más de una vez (en espera, pagada, devuelta): se distingue por el código.
+    elif kind == "simf" and payload.get("id"):
+        # Una operación puede avisar más de una vez (en espera, pagada): se distingue por el código.
         payload = sanitize(payload)
-        key = f"simf:{tenant_id}:{payload['Id'][:50]}:{payload.get('Codigo', '')[:20]}"
+        key = f"simf:{tenant_id}:{payload['id'][:50]}:{payload.get('code', '')[:20]}"
     else:
         key = f"{kind}:{tenant_id}:{payload.get('IdCliente')}:{payload.get('Monto')}:{datetime.now(TZ):%Y%m%d%H%M%S%f}"
     event = R4Event(
@@ -178,7 +178,8 @@ async def _find_order(
                 Order.tenant_id == tenant_id,
                 Order.status == "pending_payment",
                 Order.payment_method == "pago_movil",
-                Order.payer_cedula == cedula,
+                # R4 consulta con la cédula sin letra: se comparan los números.
+                func.substr(Order.payer_cedula, 2) == cedula[1:],
                 Order.total_bs_cents == amount_bs_cents,
                 Order.rate_locked_until >= now - grace,
             )

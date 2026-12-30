@@ -395,7 +395,7 @@ def _order(o: Order, zones: dict[uuid.UUID, str], riders: dict[uuid.UUID, str]) 
         notes=o.notes,
         payment_label=payment_label(o),
         paid=o.paid_at is not None,
-        rider_id=o.rider_user_id,
+        rider_id=o.rider_id,
         rider_name=riders.get(o.rider_id) if o.rider_id else None,
         delivery_stage=o.delivery_stage,
         delivery_note=o.delivery_note,
