@@ -27,6 +27,7 @@ from ..orders import (
 )
 from ..r4.reconcile import mark_paid
 from ..ratelimit import client_ip
+from ..plans import has
 from ..rates import current_rate
 from ..tenancy import PublicTenant
 
@@ -162,7 +163,8 @@ async def place_order(ctx: PublicTenant, data: OrderCreate, request: Request) ->
             },
         )
     if data.send_via == "pasarela":
-        if await _r4_credentials(ctx) is None:
+        # Solo al crear: un pedido que ya esperaba su pago se confirma aunque la tienda baje de plan.
+        if not has(ctx.tenant, "online_payment") or await _r4_credentials(ctx) is None:
             raise HTTPException(status.HTTP_409_CONFLICT, "Esta tienda todavía no cobra con Pago Móvil en línea.")
         if data.payment_method != "pago_movil":
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "El cobro en línea es por Pago Móvil.")

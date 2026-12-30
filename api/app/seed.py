@@ -134,7 +134,7 @@ BRASA = {
     "prep_minutes": 25,
     "min_order_usd_cents": 800,
     "free_delivery_from_usd_cents": None,
-    "zones": [("El Hatillo", 2.0, 30), ("La Lagunita", 2.5, 35), ("Los Naranjos", 1.5, 25)],
+    "zones": [("El Hatillo y La Lagunita", 1.5, 35)],  # Arranque: una sola tarifa
     "coupons": [("DELIVERYGRATIS", "free_delivery", 0, 15.0)],
     "hours": [(d, time(12, 0), time(22, 30)) for d in range(1, 7)],  # cierra los lunes
     "menu": [

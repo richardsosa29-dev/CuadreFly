@@ -43,7 +43,7 @@ La contraseña de todos los usuarios de prueba está en el archivo `.env.example
 | dueno@laesquina.test | Dueño de La Esquina | Todo en su tienda: pedidos, caja, pagos, menú, mi tienda, entrega y equipo |
 | caja@laesquina.test | Caja de La Esquina | Pedidos (también el pedido manual), pagos y agotados |
 | cocina@laesquina.test | Cocina de La Esquina | Pedidos (preparar y listo) y agotados |
-| dueno@brasaypan.test | Dueño de Brasa y Pan | Todo en su tienda (cobra por WhatsApp, sin Pago Móvil) |
+| dueno@brasaypan.test | Dueño de Brasa y Pan | Todo lo de su plan, **Arranque** (cobra por WhatsApp, sin Pago Móvil, caja del día ni zonas) |
 
 Los clientes de la tienda no tienen usuario: compran sin registrarse.
 
@@ -179,7 +179,11 @@ Límite contra pedidos falsos:
 ### 5.7 Dueño de Brasa y Pan (dueno@brasaypan.test)
 
 1. Entra con **dueno@brasaypan.test**. Solo ve su tienda: no hay forma de entrar a La Esquina (prueba abrir http://localhost:5173/panel/laesquina: lo devuelve).
-2. Repite 5.6 pasos 2 a 6 y 9. Como cobra por WhatsApp, Pagos no muestra Pago Móvil.
+2. Su tienda está en el plan **Arranque**; el plan se lee arriba, bajo el nombre (La Esquina está en Crece):
+   - **Inicio** no muestra las ventas de hoy: ofrece el plan Crece.
+   - **Caja** y **Pagos** explican qué trae Crece, con el botón «Pasar a Crece, $35 al mes», que abre WhatsApp con el mensaje escrito.
+   - **Entrega** permite una sola tarifa de delivery.
+3. El menú, los pedidos, Mi tienda, los horarios y Equipo funcionan igual que en 5.6.
 
 ### 5.7b Gerente
 
@@ -196,6 +200,8 @@ Límite contra pedidos falsos:
    - Filtra por estado (prueba, activa, suspendida).
    - **Crea una tienda** con su dueño. La contraseña temporal aparece una sola vez: cópiala. Sal y entra con ese dueño: le pide cambiarla.
    - **Suspende** esa tienda y entra con su dueño: el panel avisa que está suspendida y su página no abre. Vuelve a activarla.
+   - **Cambia el plan** de Brasa y Pan a Crece y entra como su dueño: aparecen la caja y las zonas. Al devolverla a Arranque pide confirmar; no se borra nada, las zonas de más dejan de ofrecerse y vuelven si la tienda regresa a Crece.
+   - **Cadena** admite hasta 5 tiendas del mismo dueño: con la sexta, avisa y no cambia el plan.
 3. **Dominios propios** (en la misma página): aparece el dominio pedido en 5.6, «por revisar».
    - Pulsa **Comprobar DNS**, luego **Aprobar**.
    - Abre http://pedidos.laesquina.localhost:5173: la tienda abre en ese dominio.
@@ -234,8 +240,8 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
-| API y seguridad (pytest, 50 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto y Google |
-| De punta a punta (Playwright, 29 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas |
+| API y seguridad (pytest, 55 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto, Google y límites de cada plan |
+| De punta a punta (Playwright, 30 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas; el cambio de plan |
 | Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más; con `-e RAPIDA=1` dura un minuto |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.

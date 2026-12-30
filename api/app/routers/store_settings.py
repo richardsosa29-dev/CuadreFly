@@ -15,6 +15,7 @@ from sqlalchemy import delete, exists, select
 from ..media import Kind, delete_image, save_image
 from ..models import AuditEvent, BusinessHours, DeliveryZone, Order
 from ..orders import format_phone, normalize_phone
+from ..plans import has
 from ..tenancy import MANAGERS, PanelTenant, TenantContext
 
 router = APIRouter(prefix="/api/panel/{slug}/settings", tags=["ajustes"])
@@ -255,7 +256,15 @@ async def put_delivery(ctx: PanelTenant, data: DeliverySettings) -> DeliveryOut:
 
     # Zonas: se actualizan las que vienen; las que faltan se borran, salvo que tengan pedidos
     # (entonces quedan pausadas, para no romper el historial).
+    # Sin delivery por zonas en el plan queda activa solo la primera; las demás, pausadas.
     notes: list[str] = []
+    paused: list[str] = []
+    if not has(t, "zones"):
+        for z in [z for z in data.zones if z.is_active][1:]:
+            z.is_active = False
+            paused.append(z.name.strip())
+    if paused:
+        notes.append(f"Tu plan incluye una tarifa de delivery: quedaron pausadas {', '.join(paused)}.")
     current = {z.id: z for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars().all()}
     keep: set[uuid.UUID] = set()
     for i, z in enumerate(data.zones):

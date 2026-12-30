@@ -46,17 +46,33 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
     ) {
       return
     }
+    await patch(row, { status })
+  }
+
+  async function patch(row: TenantRow, change: Partial<Pick<TenantRow, 'plan' | 'status'>>) {
     setRowError(null)
     try {
       const updated = await api<TenantRow>(`/api/admin/tenants/${encodeURIComponent(row.slug)}`, {
         method: 'PATCH',
         auth: true,
-        body: JSON.stringify({ status }),
+        body: JSON.stringify(change),
       })
       setRows((prev) => prev?.map((r) => (r.slug === updated.slug ? updated : r)) ?? null)
     } catch (e) {
       setRowError({ slug: row.slug, message: e instanceof ApiError ? e.message : 'No se guardó el cambio.' })
     }
+  }
+
+  async function changePlan(row: TenantRow, plan: TenantRow['plan']) {
+    if (
+      plan === 'esencial' &&
+      !window.confirm(
+        `¿Pasar «${row.name}» a Arranque? Deja de cobrar con Pago Móvil en línea, pierde la caja y le queda una sola tarifa de delivery. No se borra nada.`,
+      )
+    ) {
+      return
+    }
+    await patch(row, { plan })
   }
 
   const visible = (rows ?? []).filter((r) => filter === 'all' || r.status === filter)
@@ -149,7 +165,19 @@ export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () =>
                       </small>
                     </td>
                     <td data-label="Dueño">{r.owners.join(', ') || '—'}</td>
-                    <td data-label="Plan">{PLAN_LABELS[r.plan]}</td>
+                    <td data-label="Plan">
+                      <select
+                        aria-label={`Plan de ${r.name}`}
+                        value={r.plan}
+                        onChange={(e) => changePlan(r, e.target.value as TenantRow['plan'])}
+                      >
+                        {(Object.keys(PLAN_LABELS) as TenantRow['plan'][]).map((p) => (
+                          <option key={p} value={p}>
+                            {PLAN_LABELS[p]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                     <td data-label="Platos" className="num">{r.products}</td>
                     <td data-label="Pedidos" className="num">{r.orders}</td>
                     <td data-label="Estado">

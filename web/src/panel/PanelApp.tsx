@@ -23,6 +23,7 @@ import MenuEditor from './MenuEditor'
 import OrdersBoard from './OrdersBoard'
 import PanelHeader from './PanelHeader'
 import PaymentsPanel from './PaymentsPanel'
+import { includes, Upgrade, usePlan } from './plan'
 import { canSeePayments, isManager, ROLE_LABELS, type Role } from './roles'
 import './panel.css'
 
@@ -34,7 +35,7 @@ const DeliverySettings = lazy(() => import('./DeliverySettings'))
 const MenuStudio = lazy(() => import('./MenuStudio'))
 const TeamSettings = lazy(() => import('./TeamSettings'))
 
-/** El panel usa su propia paleta (tinta y degradado); la tienda conserva la suya. */
+/** El panel usa su propia paleta (tinta y rojo); la tienda conserva la suya. */
 function usePanelTheme() {
   useEffect(() => {
     document.body.classList.add('theme-panel')
@@ -337,6 +338,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
   const manager = isManager(role)
   const brand = store?.brand_color ?? '#d1310f'
   const base = `/panel/${slug}`
+  const plan = usePlan(slug)
   const section = location.pathname.slice(base.length).split('/').filter(Boolean)[0] ?? ''
 
   const nav: NavItem[] = [
@@ -371,7 +373,10 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
           </span>
           <span className="side-store-text">
             <strong>{name}</strong>
-            <small>{ROLE_LABELS[role]}</small>
+            <small>
+              <span className={manager && plan ? 'side-role' : undefined}>{ROLE_LABELS[role]}</span>
+              {manager && plan && <span>Plan {plan.name}</span>}
+            </small>
           </span>
         </div>
 
@@ -421,16 +426,36 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         </header>
         <div className="content" key={section}>
           <Routes>
-            <Route index element={manager ? <Home slug={slug} firstName={me.full_name.split(' ')[0]} /> : toOrders} />
+            <Route index element={manager ? <Home slug={slug} firstName={me.full_name.split(' ')[0]} plan={plan} /> : toOrders} />
             <Route path="pedidos" element={<OrdersBoard slug={slug} role={role} />} />
-            <Route path="caja" element={manager ? <CashPanel slug={slug} /> : toOrders} />
-            <Route path="pagos" element={canSeePayments(role) ? <PaymentsPanel slug={slug} /> : toOrders} />
+            <Route
+              path="caja"
+              element={
+                !manager ? (
+                  toOrders
+                ) : !plan ? (
+                  <div className="skeleton-row tall" aria-busy="true" />
+                ) : includes(plan, 'cash') ? (
+                  <CashPanel slug={slug} />
+                ) : (
+                  <Upgrade
+                    title="La caja del día viene con el plan Crece"
+                    text="Cuánto vendiste, por qué método te pagaron y a qué hora entran más pedidos, sin sumar a mano."
+                    storeName={name}
+                  />
+                )
+              }
+            />
+            <Route
+              path="pagos"
+              element={canSeePayments(role) ? <PaymentsPanel slug={slug} plan={plan} storeName={name} /> : toOrders}
+            />
             <Route
               path="menu"
               element={manager ? lazyPage(<MenuStudio slug={slug} />) : <MenuEditor slug={slug} role={role} />}
             />
             <Route path="mi-tienda" element={manager ? lazyPage(<StoreSettings slug={slug} />) : toOrders} />
-            <Route path="entrega" element={manager ? lazyPage(<DeliverySettings slug={slug} />) : toOrders} />
+            <Route path="entrega" element={manager ? lazyPage(<DeliverySettings slug={slug} plan={plan} storeName={name} />) : toOrders} />
             <Route
               path="equipo"
               element={manager ? lazyPage(<TeamSettings slug={slug} role={role} storeName={name} />) : toOrders}

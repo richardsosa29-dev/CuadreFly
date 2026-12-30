@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import './settings.css'
 import { api, ApiError } from '../lib/api'
+import { includes, upgradeLink, type PlanInfo } from './plan'
 
 type Zone = { id?: string; name: string; fee_usd_cents: number; eta_minutes: number; is_active: boolean }
 type Hours = { weekday: number; opens_at: string; closes_at: string }
@@ -112,7 +113,7 @@ function toPayload(d: Draft): { payload?: Omit<Delivery, 'notes'>; problem?: str
 }
 
 /** «Entrega y horarios»: zonas con tarifa, pick-up, pedidos programados, horario y WhatsApp. */
-export default function DeliverySettings({ slug }: { slug: string }) {
+export default function DeliverySettings({ slug, plan, storeName }: { slug: string; plan: PlanInfo | null; storeName: string }) {
   const url = `/api/panel/${encodeURIComponent(slug)}/settings/delivery`
   const [draft, setDraft] = useState<Draft | null>(null)
   const [savedJson, setSavedJson] = useState('')
@@ -141,6 +142,10 @@ export default function DeliverySettings({ slug }: { slug: string }) {
   if (!draft) {
     return error ? <p className="notice notice-closed">{error}</p> : <div className="skeleton-row tall" aria-busy="true" />
   }
+
+  // Sin zonas en el plan hay una sola tarifa: la primera activa. La API pausa las demás al guardar.
+  const oneFee = !includes(plan, 'zones')
+  const canAdd = !oneFee || draft.zones.length === 0
 
   const set = <K extends keyof Draft>(field: K, value: Draft[K]) => {
     setStatus(null)
@@ -219,12 +224,12 @@ export default function DeliverySettings({ slug }: { slug: string }) {
             checked={draft.delivery_enabled}
             onChange={(v) => set('delivery_enabled', v)}
             label="Delivery"
-            hint="Por zonas, cada una con su tarifa y su tiempo."
+            hint={oneFee ? 'Con una tarifa para toda tu área.' : 'Por zonas, cada una con su tarifa y su tiempo.'}
           />
           {draft.delivery_enabled && (
             <>
               <div className="zone-list" role="list">
-                {draft.zones.length === 0 && <p className="hint">Todavía no tienes zonas. Agrega al menos una.</p>}
+                {draft.zones.length === 0 && <p className="hint">{oneFee ? 'Escribe hasta dónde llegas y cuánto cobras.' : 'Todavía no tienes zonas. Agrega al menos una.'}</p>}
                 {draft.zones.map((z, i) => (
                   <div className={`zone-row ${z.is_active ? '' : 'inactive'}`} role="listitem" key={z.key}>
                     <label className="field">
@@ -270,15 +275,26 @@ export default function DeliverySettings({ slug }: { slug: string }) {
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                className="btn small"
-                onClick={() =>
-                  set('zones', [...draft.zones, { key: key(), name: '', fee: '1,50', eta: '40', is_active: true }])
-                }
-              >
-                + Agregar zona
-              </button>
+              {!canAdd && (
+                <p className="hint">
+                  Tu plan incluye una tarifa. Para cobrar distinto en cada zona,{' '}
+                  <a href={upgradeLink(storeName)} target="_blank" rel="noopener noreferrer">
+                    pasa al plan Crece
+                  </a>
+                  .
+                </p>
+              )}
+              {canAdd && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() =>
+                    set('zones', [...draft.zones, { key: key(), name: '', fee: '1,50', eta: '40', is_active: true }])
+                  }
+                >
+                  {oneFee ? '+ Agregar tarifa' : '+ Agregar zona'}
+                </button>
+              )}
               <div className="field-pair">
                 <label className="field">
                   <span>Delivery gratis desde</span>

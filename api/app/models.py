@@ -76,7 +76,7 @@ class Tenant(Timestamps, Base):
     rif: Mapped[str | None] = mapped_column(String(20))
     legal_name: Mapped[str | None] = mapped_column(String(160))
 
-    # esencial | pro | completo
+    # esencial | pro | completo: Arranque, Crece y Cadena (app/plans.py)
     plan: Mapped[str] = mapped_column(String(20), default="esencial")
     # trial | active | payment_due | suspended | onboarding
     status: Mapped[str] = mapped_column(String(20), default="trial")

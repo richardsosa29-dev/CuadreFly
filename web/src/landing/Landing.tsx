@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { salesLink } from '../lib/sales'
 import { TEMPLATES, type TemplateId } from '../store/templates'
 import brasaPc from './img/brasa-pc.webp'
 import brasaTel from './img/brasa-tel.webp'
@@ -21,17 +22,10 @@ import './landing.css'
    Las imágenes son capturas de la aplicación, no dibujos: si cambia una pantalla
    que sale aquí, hay que volver a capturarla.
    Los precios van en PLANS; mientras un plan no tenga, invita a preguntarlo.
-   El número de ventas sale de VITE_SALES_WHATSAPP (formato 58412…); sin él,
-   WhatsApp abre el selector de contacto con el mensaje ya escrito.
+   Lo que incluye cada plan lo aplica la API (api/app/plans.py): si cambia uno, cambia el otro.
    -------------------------------------------------------------------------- */
 
-const SALES_WHATSAPP = (import.meta.env.VITE_SALES_WHATSAPP ?? '').replace(/\D/g, '')
 const FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap'
-
-function waLink(text: string) {
-  const q = `text=${encodeURIComponent(text)}`
-  return SALES_WHATSAPP ? `https://wa.me/${SALES_WHATSAPP}?${q}` : `https://wa.me/?${q}`
-}
 
 const HELLO = 'Hola, quiero conocer CuadreFly para mi restaurante.'
 
@@ -54,7 +48,7 @@ const PLANS: Plan[] = [
     name: 'Arranque',
     price: 15,
     blurb: 'Tu tienda, con los pedidos por WhatsApp.',
-    features: ['Las cuatro plantillas, con tu logo y color', 'Menú con fotos y precios en $ y Bs', 'Pedidos en el panel y en WhatsApp', 'Se instala en el teléfono del cliente'],
+    features: ['Las cuatro plantillas, con tu logo y color', 'Menú con fotos y precios en $ y Bs', 'Pedidos en el panel y en WhatsApp', 'Pick-up y delivery con una tarifa'],
   },
   {
     name: 'Crece',
@@ -180,7 +174,7 @@ function Hero() {
           <h1>La tienda en línea de tu restaurante</h1>
           <p>Tus clientes piden desde el teléfono y pagan por Pago Móvil. El pedido llega a tu cocina ya pagado, sin revisar capturas.</p>
           <div className="lp-ctas">
-            <a className="lp-btn lp-btn-white" href={waLink(HELLO)} target="_blank" rel="noopener noreferrer">
+            <a className="lp-btn lp-btn-white" href={salesLink(HELLO)} target="_blank" rel="noopener noreferrer">
               <WhatsIcon /> Escribir por WhatsApp
             </a>
             <Link className="lp-btn lp-btn-line" to="/t/laesquina">
@@ -318,7 +312,7 @@ function Plans() {
               </ul>
               <a
                 className="lp-btn lp-btn-dark"
-                href={waLink(
+                href={salesLink(
                   p.price === null ? `Hola, ¿cuánto cuesta el plan ${p.name} de CuadreFly?` : `Hola, me interesa el plan ${p.name} de CuadreFly.`,
                 )}
                 target="_blank"
@@ -406,7 +400,7 @@ function Contact() {
       form.business && `Mi negocio: ${form.business.trim()}.`,
       form.city && `Ciudad: ${form.city.trim()}.`,
     ]
-    window.open(waLink(lines.filter(Boolean).join(' ')), '_blank', 'noopener,noreferrer')
+    window.open(salesLink(lines.filter(Boolean).join(' ')), '_blank', 'noopener,noreferrer')
   }
 
   return (

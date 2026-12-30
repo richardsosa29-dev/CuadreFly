@@ -8,8 +8,9 @@ from pydantic import BaseModel
 
 from ..config import settings
 from ..hours import TZ, store_status
-from ..models import BusinessHours, Category, DeliveryZone, Product, R4Credentials
+from ..models import BusinessHours, Category, Product, R4Credentials
 from ..money import usd_to_bs_cents
+from ..plans import has, usable_zones
 from ..rates import current_rate, rate_str
 from ..tenancy import PublicTenant
 
@@ -113,16 +114,14 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
     hours = (await s.execute(ctx.select(BusinessHours))).scalars().all()
     status_ = store_status(t, list(hours))
 
-    zones = (
-        await s.execute(ctx.select(DeliveryZone).where(DeliveryZone.is_active).order_by(DeliveryZone.position))
-    ).scalars()
+    zones = await usable_zones(ctx)
 
     categories = (
         await s.execute(ctx.select(Category).where(Category.is_active).order_by(Category.position))
     ).scalars().all()
     products = (await s.execute(ctx.select(Product).order_by(Product.position))).scalars().all()
     r4 = (await s.execute(ctx.select(R4Credentials))).scalar_one_or_none()
-    online = t.payment_mode == "r4" and r4 is not None
+    online = has(t, "online_payment") and t.payment_mode == "r4" and r4 is not None
 
     by_cat: dict[uuid.UUID, list[ProductCard]] = {c.id: [] for c in categories}
     for p in products:

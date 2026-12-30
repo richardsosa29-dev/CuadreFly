@@ -12,10 +12,23 @@ from .. import events
 from ..hours import TZ, format_when
 from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product
 from ..orders import PAYMENT_LABELS, OrderCreate, create_order, format_phone, quote
+from ..plans import PLAN_FEATURES, PLAN_NAMES, Feature, Plan, require
 from ..rates import rate_str
 from ..tenancy import CASHIERS, MANAGERS, PanelTenant
 
 router = APIRouter(prefix="/api/panel/{slug}", tags=["panel"])
+
+
+class PlanOut(BaseModel):
+    plan: Plan
+    name: str
+    features: list[Feature]
+
+
+@router.get("/plan", response_model=PlanOut)
+async def plan(ctx: PanelTenant) -> PlanOut:
+    p = ctx.tenant.plan
+    return PlanOut(plan=p, name=PLAN_NAMES[p], features=sorted(PLAN_FEATURES[p]))
 
 
 class PanelProduct(BaseModel):
@@ -273,6 +286,7 @@ async def summary(ctx: PanelTenant, day: date | None = None) -> CashSummary:
     """Cierre de caja de un día (hora de Caracas). Cuenta los pedidos aceptados, no los
     cancelados ni los que esperan su Pago Móvil; cada uno en Bs a la tasa con que se hizo."""
     ctx.require_role(MANAGERS, "El cierre de caja lo ven el dueño y el gerente.")
+    require(ctx.tenant, "cash", "La caja del día viene con el plan Crece.")
     day = day or datetime.now(TZ).date()
     start = datetime.combine(day, time.min, TZ)
     end = start + timedelta(days=1)

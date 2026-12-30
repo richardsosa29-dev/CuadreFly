@@ -17,6 +17,7 @@ from .config import settings
 from .hours import TZ, format_when, schedule_slots, store_status
 from .models import BusinessHours, Coupon, Customer, DeliveryZone, Order, OrderItem, Product, Tenant
 from .money import usd_to_bs_cents
+from .plans import usable_zones
 from .rates import current_rate
 from .tenancy import TenantContext
 
@@ -247,8 +248,8 @@ async def quote(ctx: TenantContext, draft: OrderDraft, now: datetime | None = No
         elif draft.zone_id is None:
             q.problems.append(Problem("zone_required", "Elige tu zona para calcular el delivery."))
         else:
-            zone = await ctx.get(DeliveryZone, draft.zone_id)
-            if zone is None or not zone.is_active:
+            zone = next((z for z in await usable_zones(ctx) if z.id == draft.zone_id), None)
+            if zone is None:
                 q.problems.append(Problem("zone_invalid", "Aún no llegamos a esa zona. Puedes cambiar a pick-up."))
             else:
                 q.zone = zone

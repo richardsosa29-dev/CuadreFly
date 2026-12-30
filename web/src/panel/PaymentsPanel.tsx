@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { bs } from '../lib/format'
+import { includes, Upgrade, type PlanInfo } from './plan'
 import { useLiveEvents } from './useLiveEvents'
 
 type PanelPayment = {
@@ -20,7 +21,7 @@ type PanelPayment = {
 const timeFmt = new Intl.DateTimeFormat('es-VE', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Caracas' })
 
 /** Pagos y caja (demo): movimientos del día conciliados con pedidos y pagos sin pedido. */
-export default function PaymentsPanel({ slug }: { slug: string }) {
+export default function PaymentsPanel({ slug, plan, storeName }: { slug: string; plan: PlanInfo | null; storeName: string }) {
   const [list, setList] = useState<PanelPayment[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -43,6 +44,17 @@ export default function PaymentsPanel({ slug }: { slug: string }) {
 
   if (error) return <p className="notice notice-closed">{error}</p>
   if (!list) return <div className="skeleton-row tall" aria-busy="true" />
+
+  // Si la tienda bajó de plan, los pagos que ya recibió se siguen viendo.
+  if (!list.length && !includes(plan, 'online_payment')) {
+    return (
+      <Upgrade
+        title="El Pago Móvil verificado viene con el plan Crece"
+        text="Cada pago se confirma solo con R4 y el pedido llega a la cocina ya pagado. Hoy tus clientes te pagan por WhatsApp y tú revisas."
+        storeName={storeName}
+      />
+    )
+  }
 
   const today = list.filter((p) => p.status === 'confirmed')
   const unmatched = list.filter((p) => p.status === 'unmatched')

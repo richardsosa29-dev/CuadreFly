@@ -1,6 +1,7 @@
 """Superadmin de CuadreFly: alta de tiendas y su estado. Solo usuarios con `is_superadmin`."""
 
 import re
+import uuid
 from datetime import time
 from typing import Annotated, Literal
 
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db import get_session
 from ..models import AuditEvent, BusinessHours, Membership, Order, Product, Tenant, User
 from ..orders import normalize_phone
+from ..plans import MAX_BRANCHES, Plan
 from ..security import CurrentUser, set_temp_password
 from ..security import temp_password as new_temp_password
 
@@ -56,7 +58,7 @@ class TenantCreate(BaseModel):
     cuisine: str | None = Field(default=None, max_length=60)
     city: str | None = Field(default=None, max_length=80)
     whatsapp: str | None = None
-    plan: Literal["esencial", "pro", "completo"] = "esencial"
+    plan: Plan = "esencial"
     owner_name: str = Field(min_length=2, max_length=120)
     owner_email: str = Field(max_length=254)
     # Si el correo ya tiene cuenta, hay que confirmarlo para hacerlo dueño también de esta tienda.
@@ -119,7 +121,8 @@ class TenantCreated(BaseModel):
 
 
 class TenantPatch(BaseModel):
-    status: Literal["trial", "active", "suspended"]
+    status: Literal["trial", "active", "suspended"] | None = None
+    plan: Plan | None = None
 
 
 @router.get("/tenants", response_model=list[TenantRow])
@@ -163,6 +166,9 @@ async def create_tenant(
                 "Ese correo ya tiene cuenta en CuadreFly. Marca «Usar la cuenta existente» para hacerlo dueño "
                 "también de esta tienda.",
             )
+
+    if owner is not None and data.plan == "completo":
+        await _check_branches(session, [owner.id])
 
     tenant = Tenant(
         slug=data.slug,
@@ -222,7 +228,20 @@ async def update_tenant(admin: Superadmin, session: Session, slug: str, data: Te
     tenant = (await session.execute(select(Tenant).where(Tenant.slug == slug.lower()))).scalar_one_or_none()
     if tenant is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa tienda no existe.")
-    if tenant.status != data.status:
+    if data.plan is not None and tenant.plan != data.plan:
+        if data.plan == "completo":
+            owners = select(Membership.user_id).where(Membership.tenant_id == tenant.id, Membership.role == "owner")
+            await _check_branches(session, list((await session.execute(owners)).scalars()))
+        session.add(
+            AuditEvent(
+                tenant_id=tenant.id,
+                actor_user_id=admin.id,
+                action="tenant.plan",
+                data={"from": tenant.plan, "to": data.plan},
+            )
+        )
+        tenant.plan = data.plan
+    if data.status is not None and tenant.status != data.status:
         session.add(
             AuditEvent(
                 tenant_id=tenant.id,
@@ -232,8 +251,27 @@ async def update_tenant(admin: Superadmin, session: Session, slug: str, data: Te
             )
         )
         tenant.status = data.status
-        await session.commit()
+    await session.commit()
     return await _row(session, tenant)
+
+
+async def _check_branches(session: AsyncSession, owner_ids: list[uuid.UUID]) -> None:
+    """Un plan Cadena cubre hasta MAX_BRANCHES tiendas del mismo dueño."""
+    most = (
+        await session.execute(
+            select(func.count())
+            .select_from(Membership)
+            .join(Tenant, Tenant.id == Membership.tenant_id)
+            .where(Membership.user_id.in_(owner_ids), Membership.role == "owner", Tenant.plan == "completo")
+            .group_by(Membership.user_id)
+            .order_by(func.count().desc())
+            .limit(1)
+        )
+    ).scalar()
+    if (most or 0) >= MAX_BRANCHES:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Ese dueño ya tiene {MAX_BRANCHES} tiendas en Cadena, el máximo del plan."
+        )
 
 
 async def _row(session: AsyncSession, t: Tenant) -> TenantRow:

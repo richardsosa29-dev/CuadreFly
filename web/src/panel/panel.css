@@ -482,6 +482,7 @@ body.theme-panel {
 @media (max-width: 960px) {
   .cf-panel {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
   .side,
   .side-nav {
@@ -2877,4 +2878,51 @@ body.theme-panel {
   .theme-panel .cash-grid .data-table thead th {
     font-size: 0.6875rem;
   }
+}
+
+/* Lo que viene con un plan mayor. */
+.theme-panel .upgrade {
+  justify-items: start;
+  max-width: 640px;
+  padding: 28px;
+}
+
+.theme-panel .upgrade h2 {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+}
+
+.theme-panel .upgrade p {
+  max-width: 56ch;
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+.home-grid .upgrade {
+  padding: 22px;
+}
+
+.home-grid .upgrade h2 {
+  font-size: 1.25rem;
+}
+
+.side-role + span::before {
+  content: ' · ';
+}
+
+@media (max-width: 960px) {
+  /* En el teléfono no caben los dos: el puesto ya lo sabe quien entra. */
+  .side-role,
+  .side-role + span::before {
+    display: none;
+  }
+}
+
+.theme-panel .topbar .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.admin-domain-main .tenant-sub {
+  margin-left: 0;
 }
