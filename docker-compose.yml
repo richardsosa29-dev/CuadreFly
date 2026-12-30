@@ -71,6 +71,8 @@ services:
     command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0"
     environment:
       API_TARGET: http://api:8000
+      # WhatsApp de ventas (SALES_WHATSAPP en .env). Vacío: WhatsApp pide elegir contacto.
+      VITE_SALES_WHATSAPP: ${SALES_WHATSAPP:-}
       CHOKIDAR_USEPOLLING: "true"
     volumes:
       - ./web:/app
