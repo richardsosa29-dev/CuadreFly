@@ -35,6 +35,8 @@ class Settings(BaseSettings):
 
     # Pasarela transaccional de R4 (guía R4 Conecta v3.1, sección 1.1). La guía no menciona un ambiente de pruebas.
     r4_base_url: str = "https://r4conecta.mibanco.com.ve"
+    # IP fija del servidor, para mostrársela a cada tienda: debe registrarla en su cuenta R4.
+    server_public_ip: str | None = None
     # Pagos salientes a motorizados (r4/payouts.py): fuera del simulador, apagados hasta encenderlos a propósito.
     r4_payouts_enabled: bool = False
     # Topes por tienda, en dólares enteros: por motorizado en un pago y por día.

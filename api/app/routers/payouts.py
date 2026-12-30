@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from .. import ratelimit
 from ..config import settings
+from ..confirm import OWNER, confirm_owner
 from ..crypto import mask
 from ..hours import TZ
 from ..models import AuditEvent, RiderPayout, RiderPayoutBatch, RiderProfile, User
@@ -22,14 +23,11 @@ from ..orders import format_phone
 from ..r4 import payouts as engine
 from ..r4.adapter import PayoutResult
 from ..rates import rate_str
-from ..security import verify_password
 from ..tenancy import MANAGERS, PanelTenant, TenantContext
 from .settlements import FromDay, ToDay, _allow, _range
 
 router = APIRouter(prefix="/api/panel/{slug}/payouts", tags=["pagos a motorizados"])
 
-# A propósito sin el superadmin: el dinero es de la tienda y CuadreFly no lo mueve.
-OWNER = frozenset({"owner"})
 _VIEW = "Los pagos a motorizados los ven el dueño y el gerente."
 _OWNER = "Solo el dueño de la tienda autoriza pagos."
 STUCK = timedelta(minutes=15)  # sin respuesta por más de esto, ya puede cerrarlo una persona
@@ -286,17 +284,8 @@ class ApproveIn(BaseModel):
 
 
 async def _confirm_owner(ctx: TenantContext, password: str) -> uuid.UUID:
-    """Sacar dinero pide otra vez la contraseña: una sesión abierta en la caja no alcanza."""
     _allow(ctx, OWNER, _OWNER)
-    assert ctx.user_id is not None
-    key = f"payout:clave:{ctx.user_id}"
-    if await ratelimit.count(key, 15 * 60) > 5:  # se cuenta antes de comparar
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Demasiados intentos. Espera 15 minutos.")
-    user = await ctx.session.get(User, ctx.user_id)
-    if user is None or not verify_password(password, user.password_hash):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Esa no es tu contraseña.")
-    await ratelimit.clear(key)
-    return ctx.user_id
+    return await confirm_owner(ctx, password, _OWNER)
 
 
 @router.post("/{batch_id}/approve", response_model=BatchOut)

@@ -346,7 +346,8 @@ async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:
     zone_name = zone.name if zone else None
     payment_info = None
     if order.channel == "web" and order.payment_method == "pago_movil":
-        cred = await _r4_credentials(ctx)
+        # Aunque la tienda haya apagado el cobro en línea: este pedido ya estaba esperando su pago.
+        cred = (await ctx.session.execute(ctx.select(R4Credentials))).scalar_one_or_none()
         paid = (
             await ctx.session.execute(
                 ctx.select(Payment).where(Payment.order_id == order.id, Payment.status == "confirmed").limit(1)

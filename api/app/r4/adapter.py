@@ -6,7 +6,7 @@ Es el único archivo, junto con el simulador, que conoce los nombres de campo, l
 import hashlib
 import hmac
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Literal
 
@@ -228,10 +228,28 @@ class R4Adapter:
         # La guía lo llama «Id» en el texto y en la firma, y «uuid» en el ejemplo de la petición.
         return await self._post("/ConsultarOperaciones", {"uuid": operation_id}, sign(self._token, operation_id))
 
-    async def _post(self, path: str, payload: dict[str, Any], signature: str) -> PayoutResult:
+    async def check_connection(self, day: date) -> tuple[bool, str]:
+        """Consulta la tasa BCV (guía, sección 3.3): pasa por el token, la firma y la IP, y no mueve dinero."""
+        r = await self._send("/MBbcv", {"Moneda": "USD", "Fechavalor": day.isoformat()}, sign(self._token, day.isoformat(), "USD"))
+        data = r.json() if r.status_code < 500 else {}
+        code = str(data.get("code") or "").strip().upper() if isinstance(data, dict) else ""
+        if code == "00":
+            return True, "La conexión funciona: R4 aceptó el token y la IP del servidor."
+        if code == "15":
+            return False, "R4 no reconoce ese token Commerce. Revisa que esté completo."
+        if code == "08":
+            return False, "R4 rechazó la firma. Vuelve a copiar el token Commerce."
+        if code == "30" or r.status_code in (401, 403):
+            return False, "R4 no aceptó la IP del servidor. Regístrala en tu cuenta R4: Solicitudes, Gestión de IPs."
+        return False, f"R4 contestó con un código que no esperábamos ({code[:20] or r.status_code}). Avísale a soporte."
+
+    async def _send(self, path: str, payload: dict[str, Any], signature: str) -> httpx.Response:
         headers = {"Authorization": signature, "Commerce": self._token}
         async with httpx.AsyncClient(base_url=settings.r4_base_url, timeout=30) as http:
-            r = await http.post(path, json=payload, headers=headers)
+            return await http.post(path, json=payload, headers=headers)
+
+    async def _post(self, path: str, payload: dict[str, Any], signature: str) -> PayoutResult:
+        r = await self._send(path, payload, signature)
         if r.status_code >= 500:
             return PayoutResult("processing", code=f"HTTP_{r.status_code}", message="R4 no respondió bien.")
         data = r.json()

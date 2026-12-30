@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api'
 import { contrast, onColor } from '../lib/format'
 import { isTemplate, TEMPLATES, type TemplateId } from '../store/templates'
 import DomainSettings from './DomainSettings'
+import R4Settings from './R4Settings'
 
 type Identity = {
   slug: string
@@ -266,6 +267,7 @@ export default function StoreSettings({ slug }: { slug: string }) {
       </div>
 
       <div className="settings-form wide">
+        <R4Settings slug={slug} />
         <DomainSettings slug={slug} />
       </div>
     </section>

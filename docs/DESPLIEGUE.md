@@ -76,13 +76,15 @@ cf exec api python -m app.seed
 
 ## 5. R4 Conecta
 
-Dale a R4 estas direcciones para sus avisos:
+Cada tienda conecta su propia cuenta en **Mi tienda → «Pago Móvil con R4 Conecta»**. Lo hace el dueño, con su contraseña:
 
-- Consulta: `https://cuadrefly.app/R4consulta`
-- Notificación: `https://cuadrefly.app/R4notifica`
-- Resultado de operaciones en espera: `https://cuadrefly.app/SIMF`
+1. Pega el token **Commerce** que le dio R4, el teléfono del Pago Móvil del comercio y el RIF.
+2. Le da a R4 las tres direcciones (`/R4consulta`, `/R4notifica` y `/SIMF`) y su token de avisos, que está en la misma pantalla.
+3. Registra la IP del servidor en su cuenta R4. Para que la pantalla la muestre, pon `SERVER_PUBLIC_IP` en `.env.prod`.
+4. «Probar conexión» le pregunta la tasa BCV a R4: comprueba el token, la firma y la IP sin mover dinero.
+5. Hace un Pago Móvil pequeño a su propio comercio. Cuando llega el aviso, ya puede encender el cobro en línea.
 
-También responden bajo `/r4/…`. El token que R4 manda en `Authorization` es el UUID de cada tienda y dice de cuál es el aviso.
+El token de avisos dice de qué tienda es cada uno. Crear otro apaga el cobro en línea hasta que R4 empiece a usar el nuevo.
 
 La API solo acepta avisos desde las IP de R4 (`R4_ALLOWED_IPS`). Detrás del túnel la IP real llega en la cabecera `CF-Connecting-IP` (`TRUSTED_IP_HEADER=cf-connecting-ip`, ya puesto en el compose). Por eso la API no debe quedar expuesta sin pasar por Cloudflare: el compose no le publica puertos.
 
@@ -279,9 +281,8 @@ Salen por **Crédito Inmediato** desde la cuenta R4 de cada tienda, según la Gu
 | Consulta de una operación | `/ConsultarOperaciones` | el `uuid` |
 
 **Mueven dinero real y salen apagados.** Para encenderlos:
-1. R4 entrega el token **Commerce** de la tienda. Se carga cifrado en `r4_credentials` (`commerce_token_enc`) con
-   `environment='production'`. Todavía no hay una pantalla para cargarlo.
-2. Registra la IP fija del servidor en la cuenta R4 de la tienda: Solicitudes, Gestión de IPs (máximo 3).
+1. La tienda conecta su cuenta R4 (sección 5) y «Probar conexión» sale bien.
+2. La IP fija del servidor está registrada en la cuenta R4 de esa tienda (R4 permite 3 como máximo).
 3. Pon `R4_MODE=production` y `R4_PAYOUTS_ENABLED=true`, y revisa los topes (`R4_PAYOUT_MAX_USD`, `R4_PAYOUTS_MAX_USD_PER_DAY`).
 4. Haz un abono de $1 a un teléfono tuyo y otro a una cuenta tuya. **La guía no menciona un ambiente de pruebas:** el primero ya es real.
 
@@ -298,5 +299,4 @@ contesta, el abono queda «Procesando» y a los 15 minutos el dueño lo busca en
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).
 - Credenciales reales de R4 (token Commerce de cada tienda) y una prueba con montos pequeños. Los campos ya siguen la guía R4 Conecta v3.1.
-- Una pantalla para cargar las credenciales R4 de cada tienda.
 - Copias fuera del servidor (paso 7) y un aviso si el servidor se cae (por ejemplo, un monitor gratuito contra `https://cuadrefly.app/api/health`).

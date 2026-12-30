@@ -224,7 +224,7 @@ function DomainSteps({ info, checking, onCheck }: { info: DomainInfo; checking: 
   )
 }
 
-function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value }: { value: string }) {
   const [done, setDone] = useState(false)
   if (!navigator.clipboard) return null
   return (

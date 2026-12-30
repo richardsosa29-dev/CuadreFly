@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app import delivery_pricing as dp
-from app import routing
+from app import events, routing
 from app.config import settings
 from app.hours import in_window
 from app.models import Customer, DeliveryPricing, Order, Tenant
@@ -183,7 +183,20 @@ def test_ruta_corta_paga_solo_la_base(gps):
     assert store()["store"]["gps"]["radius_km"] == 5
 
 
+def sin_motorizados() -> None:
+    """Los de una corrida anterior cuentan como activos dos minutos y bajarían el recargo por demanda."""
+
+    async def work(s) -> None:
+        tid = (await s.execute(select(Tenant.id).where(Tenant.slug == SLUG))).scalar_one()
+        await events.redis().delete(f"riders:{tid}")
+        await events.redis().aclose()
+        events._redis = None
+
+    db(work)
+
+
 def test_ruta_larga_con_poligono_demanda_y_bcv(gps):
+    sin_motorizados()
     loma = cuadro("Loma", "surcharge", LEJOS, surcharge_usd_cents=120)
     gps(surge_enabled=True, surge_from_orders=2, rain_active=True, zones={"type": "FeatureCollection", "features": [loma]})
     calm = cotizar(LEJOS)["delivery"]

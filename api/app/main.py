@@ -18,6 +18,7 @@ from .routers import (
     payouts,
     public,
     pwa,
+    r4_settings,
     r4_webhooks,
     rider,
     settlements,
@@ -47,6 +48,7 @@ app.include_router(live.router)
 app.include_router(r4_webhooks.router, prefix="/r4")
 app.include_router(r4_webhooks.router, include_in_schema=False)
 app.include_router(store_settings.router)
+app.include_router(r4_settings.router)
 app.include_router(delivery_map.router)
 app.include_router(rider.router)
 app.include_router(settlements.router)

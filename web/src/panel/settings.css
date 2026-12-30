@@ -805,3 +805,36 @@
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
+
+/* --- R4 Conecta ------------------------------------------------------------- */
+
+.r4-settings .notice {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #d98b00;
+  border-radius: 12px;
+  background: #fff5dc;
+}
+
+.r4-settings .domain-steps {
+  gap: 18px;
+}
+
+.r4-settings > .dns-record {
+  margin: 0;
+}
+
+.ask-password {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ask-password .field {
+  flex: 1 1 220px;
+}
+
+.ask-password .btn {
+  min-height: 48px;
+}

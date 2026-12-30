@@ -11,6 +11,7 @@ import httpx
 import pytest
 from sqlalchemy import delete, select, update
 
+from app.crypto import encrypt
 from app.db import SessionLocal, engine
 from app.models import AuditEvent, Membership, R4Credentials, Tenant, User
 
@@ -62,7 +63,7 @@ def growing(plan, boss):
         tid = await _tenant_id(s)
         s.add(
             R4Credentials(
-                tenant_id=tid, commerce_token_enc="x", uuid_token_enc="x", uuid_token_hash=uuid.uuid4().hex,
+                tenant_id=tid, commerce_token_enc=encrypt("x"), uuid_token_enc=encrypt("x"), uuid_token_hash=uuid.uuid4().hex,
                 commerce_phone="584120000009",
             )
         )

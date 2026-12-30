@@ -267,6 +267,16 @@ Con **dueno@laesquina.test**. El banco es simulado: no se mueve dinero.
 8. **moto@laesquina.test** en `/moto` → «Mis ganancias»: su saldo, el efectivo que lleva y sus abonos.
 9. **caja@laesquina.test** ve Caja solo con el cuadre: recibe efectivo, pero no abona. El gerente prepara; el dueño autoriza.
 
+### 5.12 Conectar R4 a una tienda
+
+Con **dueno@laesquina.test**, en **Mi tienda → «Pago Móvil con R4 Conecta»**. Es la demo: **no pegues un token real**.
+
+1. «Ver mi token de avisos» pide tu contraseña y lo muestra para copiarlo.
+2. «Probar conexión» contesta al momento.
+3. Apaga «Cobrar con Pago Móvil en la tienda»: en la tienda el pago pasa a coordinarse por WhatsApp. Enciéndelo de nuevo.
+4. «Crear otro» token apaga el cobro en línea; en la demo puedes encenderlo enseguida.
+5. El gerente ve la conexión, pero no puede cambiarla.
+
 ## 6. Pruebas generales
 
 ### Tienda instalable y sin conexión
