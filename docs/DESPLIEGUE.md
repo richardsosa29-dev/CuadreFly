@@ -209,6 +209,24 @@ Después de la contraseña, el panel pide un código de 6 números que llega por
 - Si el servicio de correo se cae, quien usa código no puede entrar hasta que vuelva. En una emergencia: `LOGIN_CODE=off` en `.env.prod`, `cf up -d`, y vuelve a ponerlo en `on` después.
 - Para una demo sin correo, deja `LOGIN_CODE=off`. No lo dejes así con clientes reales.
 
+## 12. Delivery por GPS: rutas y mapa
+
+El motor funciona sin configurar nada, pero sin proveedor de rutas **estima** la distancia (línea recta × 1,35).
+Para cobrar por calles reales elige uno:
+
+- **Tu propio OSRM** (`ROUTING_API_URL`): sin costo por consulta, pero ocupa memoria en el servidor. Se prepara con
+  el mapa de Venezuela de Geofabrik (`osrm-extract`, `osrm-partition`, `osrm-customize` y `osrm-routed --algorithm mld`).
+- **Mapbox** (`MAPBOX_TOKEN`): sin instalar nada; revisa su precio por consulta. Si están los dos, gana Mapbox.
+
+No uses `router.project-osrm.org` en producción: es un servidor de demostración y puede cortarte. Si el proveedor falla,
+la tienda sigue vendiendo con la distancia estimada y vuelve a intentar al minuto.
+
+El fondo del mapa sale de OpenFreeMap, gratis y sin clave, pero sin garantía de servicio. `VITE_MAP_TILES_URL` lo cambia
+por otro con el mismo esquema (OpenMapTiles); hay que volver a compilar la web. Si no carga, la ruta y los pines se ven igual.
+
+La ubicación del teléfono solo funciona con **https**. El proveedor de rutas recibe dos puntos del mapa, nunca nombres
+ni teléfonos. La posición de la moto se borra al entregar o cancelar.
+
 ## Pendiente antes de abrir a clientes
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).

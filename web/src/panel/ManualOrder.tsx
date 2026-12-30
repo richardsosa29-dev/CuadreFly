@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../lib/api'
 import type { CartLine } from '../lib/cart'
+import DropoffPicker from '../lib/DropoffPicker'
 import { bs, usd } from '../lib/format'
+import type { LatLng } from '../lib/geo'
 import type { ProductCard, ProductDetail, Storefront } from '../lib/types'
 import { draftItems, useQuote } from '../store/useQuote'
 import { IconClose, IconMinus, IconPlus, IconSearch } from './icons'
@@ -41,6 +43,9 @@ export default function ManualOrder({
   const [fulfillment, setFulfillment] = useState<'pickup' | 'delivery'>('pickup')
   const [zoneId, setZoneId] = useState('')
   const [address, setAddress] = useState('')
+  const [pin, setPin] = useState<LatLng | null>(null)
+  const [byZone, setByZone] = useState(false)
+  const byMap = Boolean(sf?.store.gps) && !byZone
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [method, setMethod] = useState<Method>('efectivo_usd')
@@ -63,9 +68,10 @@ export default function ManualOrder({
       .catch((e) => setLoadError(e instanceof ApiError ? e.message : 'No pudimos cargar el menú.'))
   }, [slug])
 
-  const { quote, loading } = useQuote(slug, lines, {
+  const { quote, error: quoteError, loading, refresh } = useQuote(slug, lines, {
     fulfillment,
-    zone_id: fulfillment === 'delivery' ? zoneId || null : null,
+    zone_id: fulfillment === 'delivery' && !byMap ? zoneId || null : null,
+    dropoff: fulfillment === 'delivery' && byMap ? pin : null,
     scheduled_for: null,
     coupon_code: null,
   })
@@ -154,7 +160,9 @@ export default function ManualOrder({
     if (!lines.length) return 'Agrega al menos un plato.'
     if (name.trim().length < 2) return 'Escribe el nombre del cliente.'
     if (!phone.trim()) return 'Escribe el teléfono del cliente.'
-    if (fulfillment === 'delivery' && !zoneId) return 'Elige la zona del delivery.'
+    if (fulfillment === 'delivery' && byMap && !pin) return 'Marca en el mapa la entrega.'
+    if (fulfillment === 'delivery' && byMap && (loading || !quote)) return 'Estamos calculando el delivery. Intenta en un momento.'
+    if (fulfillment === 'delivery' && !byMap && !zoneId) return 'Elige la zona del delivery.'
     if (fulfillment === 'delivery' && !address.trim()) return 'Escribe la dirección de entrega.'
     if (problems.length) return problems[0].message
     return null
@@ -172,7 +180,9 @@ export default function ManualOrder({
         auth: true,
         body: JSON.stringify({
           fulfillment,
-          zone_id: fulfillment === 'delivery' ? zoneId : null,
+          zone_id: fulfillment === 'delivery' && !byMap ? zoneId : null,
+          dropoff: fulfillment === 'delivery' && byMap ? pin : null,
+          delivery_token: quote?.delivery?.token ?? null,
           address: fulfillment === 'delivery' ? address : null,
           scheduled_for: null,
           coupon_code: null,
@@ -184,6 +194,7 @@ export default function ManualOrder({
       })
       onCreated(order.number)
     } catch (err) {
+      if (err instanceof ApiError && err.problems.some((p) => p.code === 'delivery_quote_expired')) refresh()
       setProblem(err instanceof ApiError ? err.message : 'No se pudo crear el pedido.')
       setBusy(false)
     }
@@ -333,6 +344,26 @@ export default function ManualOrder({
               )}
               {fulfillment === 'delivery' && (
                 <>
+                  {store?.gps && byMap && (
+                    <DropoffPicker
+                      gps={store.gps}
+                      store={{ name: store.name, color: store.brand_color, logo: store.logo_url }}
+                      pin={pin}
+                      onPin={setPin}
+                      quote={quote}
+                      loading={loading}
+                      error={quoteError}
+                      prepMinutes={store.prep_minutes}
+                      forStaff
+                      onMapError={() => store.zones.length > 0 && setByZone(true)}
+                    />
+                  )}
+                  {store?.gps && store.zones.length > 0 && (
+                    <button type="button" className="link-btn" onClick={() => setByZone(byMap)}>
+                      {byMap ? 'Elegir la zona de una lista' : 'Marcar la entrega en el mapa'}
+                    </button>
+                  )}
+                  {!byMap && (
                   <label className="field">
                     <span>Zona</span>
                     <select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
@@ -344,6 +375,7 @@ export default function ManualOrder({
                       ))}
                     </select>
                   </label>
+                  )}
                   <label className="field">
                     <span>Dirección</span>
                     <textarea rows={2} maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Calle, edificio o casa y un punto de referencia" />

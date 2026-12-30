@@ -208,6 +208,22 @@ Límite contra pedidos falsos:
    - Prueba también **Rechazar** con una nota: el dueño la ve en Mi tienda.
 4. En el teléfono (vista de teléfono) la lista de tiendas se ve como tarjetas, sin salirse de la pantalla.
 
+### 5.9 Delivery por GPS (La Esquina)
+
+Si ya tenías la aplicación instalada, vuelve a encenderla con `docker compose up -d --build` y carga otra vez los datos (sección 3).
+
+1. **Cliente:** en La Esquina agrega un plato, pulsa «Continuar» y deja **Delivery**. Pulsa «Usar mi ubicación» o toca el
+   mapa. Si estás lejos de Las Mercedes dirá que no llegan hasta ahí: toca un punto cercano. Verás la ruta, los km, el
+   tiempo y el precio en $ y Bs. «Ver cómo se calcula» muestra cada parte.
+2. Haz el pedido en efectivo y deja abierta la página del pedido.
+3. **Caja:** en Pedidos pulsa «Preparar», «Marcar listo» y «Salió». Luego «Motorizado» y «Simular el recorrido».
+4. En la página del cliente la moto avanza por la ruta. Al pulsar «Entregado», el mapa desaparece.
+5. **Moto real:** «Copiar enlace» abre la página del motorizado. En un teléfono necesita https (el túnel) y la pantalla encendida.
+6. **Dueño:** Entrega, «Delivery por GPS». Toca el mapa para probar precios, dibuja una zona, mueve sus esquinas y activa
+   «Vista Hexágonos H3 / Demanda». Nada cambia en la tienda hasta pulsar «Guardar».
+
+Brasa y Pan está en Arranque: sigue con su tarifa única y el panel le ofrece pasar a Crece.
+
 ## 6. Pruebas generales
 
 ### Tienda instalable y sin conexión

@@ -17,6 +17,7 @@ export default function CartPage() {
   const { quote, loading } = useQuote(slug, cart.lines, {
     fulfillment: prefs.mode,
     zone_id: prefs.mode === 'delivery' ? prefs.zoneId : null,
+    dropoff: prefs.mode === 'delivery' ? prefs.pin : null,
     scheduled_for: null,
     coupon_code: prefs.coupon || null,
   })
@@ -234,6 +235,7 @@ export function Totals({
   loading: boolean
   zoneChosen?: boolean
 }) {
+  const { gps } = useStore().data.store
   const total = quote?.total_usd_cents ?? fallbackUsd
   const totalBs = quote?.total_bs_cents ?? toBsCents(fallbackUsd, rateValue)
   return (
@@ -253,7 +255,11 @@ export function Totals({
           <dt>Delivery</dt>
           <dd>
             {!zoneChosen || !quote || quote.problems.some((p) => p.code === 'zone_required')
-              ? 'Según tu zona'
+              ? gps
+                ? 'Según tu ubicación'
+                : 'Según tu zona'
+              : quote.problems.some((p) => p.code === 'out_of_coverage')
+                ? 'Sin cobertura'
               : quote.delivery_fee_usd_cents === 0
                 ? 'Gratis'
                 : usd(quote.delivery_fee_usd_cents)}

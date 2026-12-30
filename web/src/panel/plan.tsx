@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { salesLink } from '../lib/sales'
 
-export type Feature = 'online_payment' | 'cash' | 'zones'
+export type Feature = 'online_payment' | 'cash' | 'zones' | 'gps'
 export type PlanInfo = { plan: 'esencial' | 'pro' | 'completo'; name: string; features: Feature[] }
 
 /** El plan de la tienda. El límite lo pone la API; aquí solo se decide qué mostrar. */

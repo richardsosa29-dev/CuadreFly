@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { useCart } from '../lib/cart'
+import type { LatLng } from '../lib/geo'
 import type { Storefront } from '../lib/types'
 
 export type Fulfillment = 'delivery' | 'pickup'
@@ -7,6 +8,10 @@ export type Fulfillment = 'delivery' | 'pickup'
 export type CheckoutPrefs = {
   mode: Fulfillment
   zoneId: string | null
+  /** Pin del cliente, en las tiendas que cobran por distancia. */
+  pin?: LatLng | null
+  /** Prefirió elegir su zona en vez de marcar el mapa. */
+  byZone?: boolean
   address: string
   coupon: string
 }

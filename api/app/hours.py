@@ -1,7 +1,7 @@
 """Horario de la tienda: si está abierta ahora y cuándo abre."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from .config import settings
@@ -83,3 +83,10 @@ def schedule_slots(tenant: Tenant, hours: list[BusinessHours], now: datetime | N
                     slots.append(t)
                 t += step
     return slots
+
+
+def in_window(moment: time, start: time, end: time) -> bool:
+    """Si una hora cae en la ventana, que puede pasar de medianoche (21:00 a 5:00)."""
+    if start == end:
+        return False
+    return start <= moment < end if start < end else moment >= start or moment < end

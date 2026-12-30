@@ -13,6 +13,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -280,6 +281,44 @@ class DeliveryZone(TenantScoped, Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class DeliveryPricing(TenantScoped, Timestamps, Base):
+    """Delivery por GPS de un comercio. Sin fila, o con mode=zones, se cobra por zonas como siempre."""
+
+    __tablename__ = "delivery_pricing"
+    __table_args__ = (UniqueConstraint("tenant_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    # zones (tarifa de DeliveryZone) | route (tarifa por la ruta hasta el pin del cliente)
+    mode: Mapped[str] = mapped_column(String(10), default="zones")
+    store_lat: Mapped[float | None] = mapped_column(Float)
+    store_lng: Mapped[float | None] = mapped_column(Float)
+    store_h3: Mapped[str | None] = mapped_column(String(16))
+
+    base_fee_usd_cents: Mapped[int] = mapped_column(Integer, default=150)
+    min_fee_usd_cents: Mapped[int] = mapped_column(Integer, default=150)
+    included_km: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("2"))
+    cost_per_km_usd_cents: Mapped[int] = mapped_column(Integer, default=40)
+    cost_per_min_usd_cents: Mapped[int] = mapped_column(Integer, default=3)
+    max_delivery_radius_km: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("8"))
+    commercial_subsidy_usd_cents: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Recargos en %. La lluvia la enciende el comercio; la noche va por reloj.
+    rain_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    rain_surcharge_pct: Mapped[int] = mapped_column(SmallInteger, default=20)
+    night_surcharge_pct: Mapped[int] = mapped_column(SmallInteger, default=0)
+    night_from: Mapped[time] = mapped_column(Time, default=time(21, 0))
+    night_to: Mapped[time] = mapped_column(Time, default=time(5, 0))
+    # Alta demanda: desde cuántos pedidos activos cerca del destino, y hasta qué recargo.
+    surge_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    surge_from_orders: Mapped[int] = mapped_column(SmallInteger, default=6)
+    surge_max_pct: Mapped[int] = mapped_column(SmallInteger, default=50)
+
+    # FeatureCollection de polígonos: blocked | surcharge | dead_zone (delivery_pricing.py)
+    delivery_zones_geojson: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, default=lambda: {"type": "FeatureCollection", "features": []}
+    )
+
+
 class BusinessHours(TenantScoped, Base):
     __tablename__ = "business_hours"
 
@@ -313,6 +352,8 @@ class Order(TenantScoped, Timestamps, Base):
         Index("ix_orders_tenant_status", "tenant_id", "status"),
         # Conciliación del Pago Móvil: cédula + monto exacto en Bs.
         Index("ix_orders_reconcile", "tenant_id", "payer_cedula", "total_bs_cents"),
+        # Demanda por hexágono de destino.
+        Index("ix_orders_h3_dest", "tenant_id", "h3_dest", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -348,6 +389,23 @@ class Order(TenantScoped, Timestamps, Base):
     rate: Mapped[Decimal] = mapped_column(Numeric(14, 4))
     rate_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Delivery por GPS (vacío en pick-up y en delivery por zonas)
+    pickup_lat: Mapped[float | None] = mapped_column(Float)
+    pickup_lng: Mapped[float | None] = mapped_column(Float)
+    dropoff_lat: Mapped[float | None] = mapped_column(Float)
+    dropoff_lng: Mapped[float | None] = mapped_column(Float)
+    route_polyline: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # GeoJSON LineString
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    duration_min: Mapped[int | None] = mapped_column(SmallInteger)
+    h3_origin: Mapped[str | None] = mapped_column(String(16))
+    h3_dest: Mapped[str | None] = mapped_column(String(16))
+    pricing_breakdown_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Última posición del motorizado: solo mientras va en camino, se borra al entregar.
+    driver_lat: Mapped[float | None] = mapped_column(Float)
+    driver_lng: Mapped[float | None] = mapped_column(Float)
+    driver_heading: Mapped[float | None] = mapped_column(Float)
+    driver_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     items: Mapped[list["OrderItem"]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 

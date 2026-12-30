@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
+import DropoffPicker from '../lib/DropoffPicker'
 import { usd } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
 import { useOnline } from '../lib/pwa'
@@ -48,9 +49,10 @@ export default function CheckoutPage() {
   const placed = useRef(false)
 
   const mode = prefs.mode
-  const { quote, loading } = useQuote(slug, cart.lines, {
+  const { quote, error: quoteError, loading, refresh } = useQuote(slug, cart.lines, {
     fulfillment: mode,
     zone_id: mode === 'delivery' ? prefs.zoneId : null,
+    dropoff: mode === 'delivery' ? prefs.pin : null,
     scheduled_for: when === 'scheduled' ? slot : null,
     coupon_code: prefs.coupon || null,
   })
@@ -72,7 +74,8 @@ export default function CheckoutPage() {
 
   // Problemas que el cliente puede resolver en esta pantalla.
   const blocking = (quote?.problems ?? []).filter((p) => !(p.code === 'coupon_invalid'))
-  const zoneMissing = mode === 'delivery' && !prefs.zoneId
+  const byMap = mode === 'delivery' && !prefs.byZone
+  const zoneMissing = mode === 'delivery' && (byMap ? !prefs.pin : !prefs.zoneId)
   const addressMissing = mode === 'delivery' && !prefs.address.trim()
   const slotMissing = when === 'scheduled' && !slot
 
@@ -85,8 +88,15 @@ export default function CheckoutPage() {
     }
     if (zoneMissing || addressMissing || slotMissing) {
       setSubmitError(
-        zoneMissing ? 'Elige tu zona.' : addressMissing ? 'Escribe tu dirección.' : 'Elige la hora de entrega.',
+        zoneMissing
+          ? byMap
+            ? 'Marca en el mapa dónde lo recibes.'
+            : 'Elige tu zona.' : addressMissing ? 'Escribe tu dirección.' : 'Elige la hora de entrega.',
       )
+      return
+    }
+    if (byMap && (loading || !quote)) {
+      setSubmitError('Estamos calculando tu delivery. Intenta en un momento.')
       return
     }
     if (online && !cedula.trim()) {
@@ -100,6 +110,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           fulfillment: mode,
           zone_id: mode === 'delivery' ? prefs.zoneId : null,
+          dropoff: mode === 'delivery' ? prefs.pin : null,
+          delivery_token: quote?.delivery?.token ?? null,
           address: mode === 'delivery' ? prefs.address : null,
           scheduled_for: when === 'scheduled' ? slot : null,
           coupon_code: quote?.coupon_code ?? null,
@@ -115,6 +127,8 @@ export default function CheckoutPage() {
       navigate(online ? `${base}/pago/${order.id}` : `${base}/pedido/${order.id}`, { state: { justPlaced: true } })
       cart.update(() => [])
     } catch (err) {
+      // Venció la cotización o cambió algo: se trae el precio de ahora para que lo revise.
+      if (err instanceof ApiError && err.problems.some((p) => p.code === 'delivery_quote_expired')) refresh()
       setSubmitError(err instanceof ApiError ? err.message : 'No pudimos enviar tu pedido. Intenta de nuevo.')
     } finally {
       setSubmitting(false)
@@ -146,6 +160,25 @@ export default function CheckoutPage() {
 
           {mode === 'delivery' ? (
             <>
+              {store.gps && byMap && (
+                <DropoffPicker
+                  gps={store.gps}
+                  store={{ name: store.name, color: store.brand_color, logo: store.logo_url }}
+                  pin={prefs.pin ?? null}
+                  onPin={(pin) => setPrefs((p) => ({ ...p, pin }))}
+                  quote={quote}
+                  loading={loading}
+                  error={quoteError}
+                  prepMinutes={store.prep_minutes}
+                  onMapError={() => store.zones.length > 0 && setPrefs((p) => ({ ...p, byZone: true }))}
+                />
+              )}
+              {store.gps && store.zones.length > 0 && (
+                <button type="button" className="link-btn" onClick={() => setPrefs((p) => ({ ...p, byZone: byMap }))}>
+                  {byMap ? 'Prefiero elegir mi zona de una lista' : 'Marcar mi ubicación en el mapa'}
+                </button>
+              )}
+              {!byMap && (
               <fieldset className="choice-list">
                 <legend>Tu zona</legend>
                 {store.zones.map((z) => (
@@ -164,6 +197,7 @@ export default function CheckoutPage() {
                 ))}
                 <p className="hint">¿No ves tu zona? Aún no llegamos ahí; puedes cambiar a pick-up.</p>
               </fieldset>
+              )}
               <label className="field">
                 Dirección
                 <textarea

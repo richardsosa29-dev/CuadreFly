@@ -56,7 +56,7 @@ export default function Home({ slug, firstName, plan }: { slug: string; firstNam
           icon: <IconImage />,
         },
         {
-          done: info.zones.length > 0 || !info.delivery_enabled,
+          done: info.zones.length > 0 || Boolean(info.gps) || !info.delivery_enabled,
           title: includes(plan, 'zones') ? 'Define tus zonas de delivery' : 'Pon tu tarifa de delivery',
           text: includes(plan, 'zones') ? 'Cada zona con su tarifa y su tiempo de entrega.' : 'Cuánto cobras por llevar el pedido y cuánto tardas.',
           to: 'entrega',

@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
 import { bs, usd } from '../lib/format'
+import type { DriverPosition, OrderMap } from '../lib/geo'
+import RideMap from '../lib/RideMap'
 import { PageHeader } from './CartPage'
 import { WhatsAppIcon } from './StorePage'
 import { useStore } from './StoreContext'
+import { useOrderLive } from './useOrderLive'
 import type { QuoteLine } from './useQuote'
 
 export type PaymentInfo = {
@@ -41,6 +44,7 @@ export type OrderView = {
   payment_label: string
   whatsapp_url: string | null
   payment: PaymentInfo | null
+  map: OrderMap | null
 }
 
 const POLL_MS = 15_000
@@ -86,6 +90,13 @@ export default function TrackingPage() {
     const timer = window.setInterval(load, POLL_MS)
     return () => window.clearInterval(timer)
   }, [load])
+
+  // Entre una consulta y otra, la moto llega por el canal en vivo del pedido.
+  useOrderLive(slug, orderId, Boolean(order?.map), (event) => {
+    if (event.type === 'driver.location_updated') {
+      setOrder((o) => (o?.map ? { ...o, map: { ...o.map, driver: event.driver as DriverPosition } } : o))
+    } else if (event.type.startsWith('order.')) load()
+  })
 
   if (error && !order) {
     return (
@@ -172,6 +183,17 @@ export default function TrackingPage() {
             </p>
           )}
         </section>
+
+        {order.map && (
+          <section className="card-section" aria-label="Mapa de la entrega">
+            <RideMap
+              map={order.map}
+              store={{ name: data.store.name, color: data.store.brand_color, logo: data.store.logo_url }}
+              onTheWay={order.status === 'on_the_way'}
+              forCustomer
+            />
+          </section>
+        )}
 
         <section className="card-section">
           <h2>Resumen</h2>

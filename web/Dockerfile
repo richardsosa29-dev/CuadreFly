@@ -12,6 +12,9 @@ ENV VITE_ROOT_DOMAIN=$VITE_ROOT_DOMAIN
 # WhatsApp de ventas de la página principal (formato 58412…). Opcional.
 ARG VITE_SALES_WHATSAPP=
 ENV VITE_SALES_WHATSAPP=$VITE_SALES_WHATSAPP
+# Mosaicos del mapa (TileJSON con el esquema OpenMapTiles). Vacío: OpenFreeMap, gratis y sin clave.
+ARG VITE_MAP_TILES_URL=
+ENV VITE_MAP_TILES_URL=$VITE_MAP_TILES_URL
 RUN npm run build
 
 FROM nginx:1.27-alpine

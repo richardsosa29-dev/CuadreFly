@@ -8,10 +8,10 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
-from .. import events
+from .. import events, tracking
 from ..hours import TZ, format_when
 from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product
-from ..orders import PAYMENT_LABELS, OrderCreate, create_order, format_phone, quote
+from ..orders import PAYMENT_LABELS, OrderCreate, create_order, delivery_label, format_phone, map_link, quote
 from ..plans import PLAN_FEATURES, PLAN_NAMES, Feature, Plan, require
 from ..rates import rate_str
 from ..tenancy import CASHIERS, MANAGERS, PanelTenant
@@ -109,6 +109,7 @@ class PanelOrder(BaseModel):
     customer_phone: str
     zone_name: str | None
     address: str | None
+    map_url: str | None  # el pin del cliente, si el delivery es por GPS
     notes: str | None
     payment_label: str
     total_usd_cents: int
@@ -177,8 +178,11 @@ async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -
     if data.status == "on_the_way" and order.fulfillment != "delivery":
         raise HTTPException(status.HTTP_409_CONFLICT, "Un pedido de pick-up no sale en camino.")
     order.status = data.status
+    if data.status in ("delivered", "cancelled"):
+        tracking.forget_driver(order)
     await ctx.session.commit()
     await events.publish(ctx.tenant_id, "order.updated", order_id=str(order.id), status=order.status)
+    await events.publish_order(order.id, "order.updated", status=order.status)
     zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
     return _order(order, zones)
 
@@ -375,7 +379,8 @@ def _order(o: Order, zones: dict[uuid.UUID, str]) -> PanelOrder:
         when_label=format_when(o.scheduled_for) if o.scheduled_for else "Lo antes posible",
         customer_name=o.customer_name,
         customer_phone=format_phone(o.customer_phone),
-        zone_name=zones.get(o.delivery_zone_id) if o.delivery_zone_id else None,
+        zone_name=delivery_label(o, zones.get(o.delivery_zone_id) if o.delivery_zone_id else None),
+        map_url=map_link(o),
         address=o.address,
         notes=o.notes,
         payment_label=PAYMENT_LABELS.get(o.payment_method, o.payment_method),

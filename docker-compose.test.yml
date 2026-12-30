@@ -28,6 +28,8 @@ x-api-env: &api-env
   # Los ingresos de las pruebas no mandan IP y cuentan como una sola: se sube ese límite. El límite
   # por correo sigue igual.
   LOGIN_TRIES_PER_IP: "100000"
+  # Sin proveedor de rutas: las pruebas usan la distancia estimada y no dependen de internet.
+  ROUTING_API_URL: ""
   CONTACT_TRIES_PER_HOUR: "100000"
   # Los correos van al buzón del ambiente: http://localhost:8026
   SMTP_HOST: correo

@@ -5,7 +5,7 @@ con el menú y la tasa vigentes. La misma función sirve para mostrar el total y
 """
 
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
@@ -13,9 +13,11 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, update
 
+from . import delivery_pricing
 from .config import settings
+from .delivery_pricing import DeliveryQuote, Point
 from .hours import TZ, format_when, schedule_slots, store_status
-from .models import BusinessHours, Coupon, Customer, DeliveryZone, Order, OrderItem, Product, Tenant
+from .models import BusinessHours, Coupon, Customer, DeliveryPricing, DeliveryZone, Order, OrderItem, Product, Tenant
 from .money import usd_to_bs_cents
 from .plans import usable_zones
 from .rates import current_rate
@@ -45,6 +47,8 @@ class ItemIn(BaseModel):
 class OrderDraft(BaseModel):
     fulfillment: Literal["delivery", "pickup"]
     zone_id: uuid.UUID | None = None
+    # Delivery por GPS: el pin del cliente. Tiene prioridad sobre la zona.
+    dropoff: Point | None = None
     address: str | None = Field(default=None, max_length=300)
     scheduled_for: datetime | None = None
     coupon_code: str | None = Field(default=None, max_length=40)
@@ -86,6 +90,8 @@ class OrderCreate(OrderDraft):
     notes: str | None = Field(default=None, max_length=300)
     # pasarela: Pago Móvil conciliado con R4 · whatsapp: el pedido sale por chat y el pago se coordina ahí
     send_via: Literal["pasarela", "whatsapp"] = "whatsapp"
+    # Precio del delivery que vio el cliente, firmado por /quote. Obligatorio si hay pin.
+    delivery_token: str | None = Field(default=None, max_length=2000)
 
 
 def normalize_phone(raw: str) -> str | None:
@@ -146,6 +152,7 @@ class Quote:
     coupon_free_delivery: bool = False
     delivery_fee_usd_cents: int = 0
     zone: DeliveryZone | None = None
+    delivery: DeliveryQuote | None = None
     total_usd_cents: int = 0
     total_bs_cents: int = 0
     rate: Decimal = Decimal(0)
@@ -245,19 +252,17 @@ async def quote(ctx: TenantContext, draft: OrderDraft, now: datetime | None = No
     if draft.fulfillment == "delivery":
         if not t.delivery_enabled:
             q.problems.append(Problem("fulfillment_unavailable", "Esta tienda no hace delivery. Cambia a pick-up."))
+        elif draft.dropoff is not None and (pricing := await delivery_pricing.active(ctx)) is not None:
+            await _quote_by_route(ctx, pricing, draft, q, now)
         elif draft.zone_id is None:
-            q.problems.append(Problem("zone_required", "Elige tu zona para calcular el delivery."))
+            q.problems.append(Problem("zone_required", "Dinos a dónde llevamos el pedido para calcular el delivery."))
         else:
             zone = next((z for z in await usable_zones(ctx) if z.id == draft.zone_id), None)
             if zone is None:
                 q.problems.append(Problem("zone_invalid", "Aún no llegamos a esa zona. Puedes cambiar a pick-up."))
             else:
                 q.zone = zone
-                free_by_amount = (
-                    t.free_delivery_from_usd_cents is not None
-                    and q.subtotal_usd_cents - q.discount_usd_cents >= t.free_delivery_from_usd_cents
-                )
-                q.delivery_fee_usd_cents = 0 if (free_by_amount or q.coupon_free_delivery) else zone.fee_usd_cents
+                q.delivery_fee_usd_cents = _charged_fee(t, q, zone.fee_usd_cents)
     elif not t.pickup_enabled:
         q.problems.append(Problem("fulfillment_unavailable", "Esta tienda solo hace delivery."))
 
@@ -279,6 +284,34 @@ async def quote(ctx: TenantContext, draft: OrderDraft, now: datetime | None = No
     q.total_usd_cents = q.subtotal_usd_cents - q.discount_usd_cents + q.delivery_fee_usd_cents
     q.total_bs_cents = usd_to_bs_cents(q.total_usd_cents, q.rate)
     return q
+
+
+def _charged_fee(t: Tenant, q: Quote, fee_usd_cents: int) -> int:
+    """La tarifa, o cero si el pedido se ganó el delivery gratis (por monto o por cupón)."""
+    free_from = t.free_delivery_from_usd_cents
+    free_by_amount = free_from is not None and q.subtotal_usd_cents - q.discount_usd_cents >= free_from
+    return 0 if (free_by_amount or q.coupon_free_delivery) else fee_usd_cents
+
+
+async def _quote_by_route(ctx: TenantContext, cfg: DeliveryPricing, draft: OrderDraft, q: Quote, now: datetime) -> None:
+    assert draft.dropoff is not None
+    d = await delivery_pricing.calculate(ctx, cfg, draft.dropoff, draft.scheduled_for, now)
+    if isinstance(draft, OrderCreate):
+        # Al crear se cobra lo que se cotizó, no lo que daría ahora: la demanda pudo cambiar.
+        signed = delivery_pricing.verify(draft.delivery_token or "", ctx.tenant_id, draft.dropoff, draft.scheduled_for)
+        if signed is None:
+            q.problems.append(
+                Problem("delivery_quote_expired", "Actualizamos el precio del delivery. Revísalo y envía de nuevo.")
+            )
+            return
+        d.breakdown = signed.breakdown
+        if d.route is not None:
+            d.route.distance_km, d.route.duration_min = signed.distance_km, signed.duration_min
+    if not d.covered:
+        q.problems.append(Problem("out_of_coverage", d.problem or delivery_pricing.NO_COVERAGE))
+        return
+    q.delivery = d
+    q.delivery_fee_usd_cents = _charged_fee(ctx.tenant, q, d.breakdown.fee_usd_cents)
 
 
 async def _slot_taken(ctx: TenantContext, start: datetime) -> int:
@@ -335,8 +368,12 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
     if data.customer.cedula:
         customer.cedula = data.customer.cedula
     address = (data.address or "").strip() or None
-    if data.fulfillment == "delivery" and address and q.zone:
-        saved = {"zone_id": str(q.zone.id), "address": address}
+    if data.fulfillment == "delivery" and address and (q.zone or q.delivery):
+        saved: dict = {"address": address}
+        if q.zone:
+            saved["zone_id"] = str(q.zone.id)
+        elif data.dropoff:
+            saved |= {"lat": data.dropoff.lat, "lng": data.dropoff.lng}
         if saved not in (customer.addresses or []):
             customer.addresses = [saved, *(customer.addresses or [])][:5]
     await s.flush()
@@ -377,6 +414,15 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
         )
         for line in q.lines
     ]
+    if q.delivery and q.delivery.route and data.dropoff:
+        d = q.delivery
+        order.pickup_lat, order.pickup_lng = d.origin
+        order.dropoff_lat, order.dropoff_lng = data.dropoff.lat, data.dropoff.lng
+        order.route_polyline = d.route.geometry
+        order.distance_km = Decimal(str(d.route.distance_km))
+        order.duration_min = d.route.duration_min
+        order.h3_origin, order.h3_dest = d.h3_origin, d.h3_dest
+        order.pricing_breakdown_json = {**asdict(d.breakdown), "estimated": d.route.estimated}
     ctx.add(order)
 
     if q.coupon_code:
@@ -390,6 +436,21 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
 
 
 # --- Mensaje de WhatsApp ------------------------------------------------------------
+
+
+def km_label(km: Decimal | float) -> str:
+    return f"{km:.1f}".replace(".", ",") + " km"
+
+
+def delivery_label(order: Order, zone_name: str | None) -> str | None:
+    """A dónde va el pedido en pocas palabras: la zona o, con GPS, la distancia."""
+    return zone_name or (km_label(order.distance_km) if order.distance_km is not None else None)
+
+
+def map_link(order: Order) -> str | None:
+    if order.dropoff_lat is None:
+        return None
+    return f"https://www.google.com/maps/search/?api=1&query={order.dropoff_lat},{order.dropoff_lng}"
 
 
 def whatsapp_message(tenant: Tenant, order: Order, zone_name: str | None) -> str:
@@ -411,14 +472,14 @@ def whatsapp_message(tenant: Tenant, order: Order, zone_name: str | None) -> str
             lines.append(f"Cupón {order.coupon_code}: delivery gratis")
     if order.fulfillment == "delivery":
         fee = _usd(order.delivery_fee_usd_cents) if order.delivery_fee_usd_cents else "gratis"
-        lines.append(f"Delivery ({zone_name}): {fee}")
+        lines.append(f"Delivery ({delivery_label(order, zone_name)}): {fee}")
     lines.append(f"*Total: {_usd(order.total_usd_cents)} · {_bs(order.total_bs_cents)}*")
     lines.append(f"Tasa BCV: {_rate(order.rate)}")
     lines.append("")
     lines.append(f"Nombre: {order.customer_name}")
     lines.append(f"Teléfono: {format_phone(order.customer_phone)}")
     if order.fulfillment == "delivery":
-        lines.append(f"Sector: {zone_name}")
+        lines.append(f"Ubicación: {map_link(order)}" if order.dropoff_lat is not None else f"Sector: {zone_name}")
         lines.append(f"Dirección: {order.address or '—'}")
     when = format_when(order.scheduled_for) if order.scheduled_for else "Lo antes posible"
     lines.append(f"Entrega: {when}")

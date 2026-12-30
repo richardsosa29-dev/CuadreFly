@@ -1,4 +1,4 @@
-"""Panel en vivo: un WebSocket por panel abierto que reenvía los eventos del comercio.
+"""En vivo: un WebSocket por panel abierto con los eventos del comercio, y uno por cliente con los de su pedido.
 
 El navegador no puede mandar cabeceras en un WebSocket. Para no poner la sesión en la URL (queda en
 historiales y registros), el panel pide antes un pase de un solo uso que vence en 30 segundos.
@@ -9,13 +9,16 @@ import contextlib
 import json
 import secrets
 import uuid
+from collections import Counter
+from collections.abc import Callable
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect, status
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from .. import events
 from ..db import SessionLocal
-from ..models import User
+from ..models import Order, Tenant, User
 from ..tenancy import CASHIERS, PanelTenant, panel_context
 
 router = APIRouter()
@@ -81,13 +84,42 @@ async def panel_ws(websocket: WebSocket, slug: str, ticket: str = "") -> None:
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
         return
 
+    await _relay(websocket, events.channel(tenant_id), lambda raw: _visible_to(role, raw))
+
+
+# Páginas abiertas por pedido en este proceso: el enlace se puede compartir, pero no sin límite.
+MAX_VIEWERS = 10
+_viewers: Counter[uuid.UUID] = Counter()
+
+
+@router.websocket("/api/public/stores/{slug}/orders/{order_id}/ws")
+async def order_ws(websocket: WebSocket, slug: str, order_id: uuid.UUID) -> None:
+    """Seguimiento del cliente. Solo recibe el canal de su pedido: estado y moto en camino."""
+    async with SessionLocal() as session:
+        stmt = select(Order.id).join(Tenant, Tenant.id == Order.tenant_id)
+        stmt = stmt.where(Order.id == order_id, Tenant.slug == slug.lower(), Tenant.status != "suspended")
+        found = (await session.execute(stmt)).scalar_one_or_none()
+    if found is None or _viewers[order_id] >= MAX_VIEWERS:
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+    _viewers[order_id] += 1
+    try:
+        await _relay(websocket, events.order_channel(order_id), lambda _: True)
+    finally:
+        _viewers[order_id] -= 1
+        if _viewers[order_id] <= 0:
+            del _viewers[order_id]
+
+
+async def _relay(websocket: WebSocket, channel: str, visible: Callable[[str], bool]) -> None:
+    """Reenvía un canal de Redis hasta que el navegador se va."""
     await websocket.accept()
     pubsub = events.redis().pubsub()
-    await pubsub.subscribe(events.channel(tenant_id))
+    await pubsub.subscribe(channel)
 
     async def forward() -> None:
         async for message in pubsub.listen():
-            if message.get("type") == "message" and _visible_to(role, message["data"]):
+            if message.get("type") == "message" and visible(message["data"]):
                 await websocket.send_text(message["data"])
 
     async def keepalive() -> None:

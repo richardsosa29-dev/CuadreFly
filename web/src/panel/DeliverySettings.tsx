@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import './settings.css'
 import { api, ApiError } from '../lib/api'
-import { includes, upgradeLink, type PlanInfo } from './plan'
+import DeliveryMapSettings from './DeliveryMapSettings'
+import { cents, money, Toggle } from './fields'
+import { includes, Upgrade, upgradeLink, type PlanInfo } from './plan'
 
 type Zone = { id?: string; name: string; fee_usd_cents: number; eta_minutes: number; is_active: boolean }
 type Hours = { weekday: number; opens_at: string; closes_at: string }
@@ -37,14 +39,6 @@ const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
 const SLOT_OPTIONS = [15, 20, 30, 45, 60]
 let seq = 0
 const key = () => `k${++seq}`
-
-const money = (cents: number | null) => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','))
-function cents(text: string): number | null {
-  const clean = text.trim().replace(/\s/g, '').replace(',', '.')
-  if (!clean) return null
-  const value = Number(clean)
-  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : NaN
-}
 
 function toDraft(d: Delivery): Draft {
   const days: Range[][] = DAYS.map(() => [])
@@ -121,6 +115,8 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
   const [notes, setNotes] = useState<string[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [tab, setTab] = useState<'general' | 'mapa'>('general')
+  const [byRoute, setByRoute] = useState(false)
 
   function load(d: Delivery) {
     const next = toDraft(d)
@@ -185,6 +181,28 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
 
   return (
     <section className="settings">
+      <div className="seg settings-tabs" role="group" aria-label="Ajustes de entrega">
+        <button type="button" aria-pressed={tab === 'general'} onClick={() => setTab('general')}>
+          Zonas y horario
+        </button>
+        <button type="button" aria-pressed={tab === 'mapa'} onClick={() => setTab('mapa')}>
+          Delivery por GPS
+        </button>
+      </div>
+      {!includes(plan, 'gps') ? (
+        tab === 'mapa' && (
+          <Upgrade
+            title="Cobra el delivery por distancia real"
+            text="Tu cliente marca su ubicación, ve la ruta y el precio exacto, y sigue a la moto en el mapa. Viene con el plan Crece."
+            storeName={storeName}
+          />
+        )
+      ) : (
+        <div hidden={tab !== 'mapa'}>
+          <DeliveryMapSettings slug={slug} storeName={storeName} visible={tab === 'mapa'} onMode={setByRoute} />
+        </div>
+      )}
+      <div hidden={tab !== 'general'}>
       <div className="page-intro">
         <div>
           <p className="hint">Cómo y cuándo te pueden pedir. Se aplica en la tienda al guardar.</p>
@@ -224,12 +242,12 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
             checked={draft.delivery_enabled}
             onChange={(v) => set('delivery_enabled', v)}
             label="Delivery"
-            hint={oneFee ? 'Con una tarifa para toda tu área.' : 'Por zonas, cada una con su tarifa y su tiempo.'}
+            hint={byRoute ? 'Cobras por distancia. Las zonas quedan de respaldo, para quien no quiera usar el mapa.' : oneFee ? 'Con una tarifa para toda tu área.' : 'Por zonas, cada una con su tarifa y su tiempo.'}
           />
           {draft.delivery_enabled && (
             <>
               <div className="zone-list" role="list">
-                {draft.zones.length === 0 && <p className="hint">{oneFee ? 'Escribe hasta dónde llegas y cuánto cobras.' : 'Todavía no tienes zonas. Agrega al menos una.'}</p>}
+                {draft.zones.length === 0 && <p className="hint">{oneFee ? 'Escribe hasta dónde llegas y cuánto cobras.' : byRoute ? 'Sin zonas de respaldo: todos marcan su ubicación.' : 'Todavía no tienes zonas. Agrega al menos una.'}</p>}
                 {draft.zones.map((z, i) => (
                   <div className={`zone-row ${z.is_active ? '' : 'inactive'}`} role="listitem" key={z.key}>
                     <label className="field">
@@ -494,28 +512,7 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
           </button>
         </div>
       </form>
+      </div>
     </section>
-  )
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  hint,
-}: {
-  checked: boolean
-  onChange: (value: boolean) => void
-  label: string
-  hint: string
-}) {
-  return (
-    <label className="toggle-row">
-      <span className="toggle-text">
-        <strong>{label}</strong>
-        <small className="hint">{hint}</small>
-      </span>
-      <input type="checkbox" role="switch" className="toggle" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    </label>
   )
 }

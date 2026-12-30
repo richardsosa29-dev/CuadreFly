@@ -15,17 +15,20 @@ from datetime import datetime, time
 from decimal import Decimal
 from pathlib import Path
 
+import h3
 from sqlalchemy import delete, select
 
 from .config import settings
 from .crypto import encrypt, token_hash
 from .db import SessionLocal
+from .delivery_pricing import H3_RES
 from .hours import TZ
 from .media import URL_PREFIX, media_root
 from .models import (
     BusinessHours,
     Category,
     Coupon,
+    DeliveryPricing,
     DeliveryZone,
     ExchangeRate,
     Membership,
@@ -42,6 +45,17 @@ DEMO_RATE = Decimal("934.30")
 
 # (nombre, descripción, precio en $, etiquetas, grupos de opciones)
 # grupo: (nombre, mínimo, máximo, [(opción, extra en $)])
+def _area(name: str, kind: str, west: float, south: float, east: float, north: float, cents: int = 0) -> dict:
+    """Polígono de ejemplo (un rectángulo con una esquina cortada). Las áreas son aproximadas."""
+    cut = (east - west) / 4
+    ring = [[west, south], [east, south], [east, north - cut], [east - cut, north], [west, north], [west, south]]
+    return {
+        "type": "Feature",
+        "properties": {"name": name, "kind": kind, "surcharge_usd_cents": cents, "return_pct": 50},
+        "geometry": {"type": "Polygon", "coordinates": [ring]},
+    }
+
+
 RELLENO_AREPA = ("Tipo de masa", 1, 1, [("Maíz blanco", 0), ("Maíz amarillo", 0), ("Integral", 0.5)])
 EXTRAS_AREPA = ("Extras", 0, 3, [("Queso extra", 1.0), ("Aguacate", 1.2), ("Tocineta", 1.5), ("Huevo frito", 0.8)])
 QUITAR = ("Quitar", 0, 3, [("Sin mayonesa", 0), ("Sin salsa de ajo", 0), ("Sin vegetales", 0)])
@@ -65,6 +79,17 @@ LA_ESQUINA = {
     "min_order_usd_cents": 500,
     "free_delivery_from_usd_cents": 2500,
     "zones": [("Las Mercedes", 1.5, 25), ("Chacao", 2.0, 35), ("El Rosal", 2.0, 35), ("Altamira", 2.5, 40)],
+    # Delivery por GPS: coordenadas de Las Mercedes.
+    "gps": {
+        "store_lat": 10.48200, "store_lng": -66.86116, "base_fee_usd_cents": 150, "min_fee_usd_cents": 150,
+        "included_km": 2, "cost_per_km_usd_cents": 40, "cost_per_min_usd_cents": 3, "max_delivery_radius_km": 8,
+        "surge_enabled": True,
+        "zones": [
+            _area("Lomas con pendiente", "surcharge", -66.876, 10.460, -66.858, 10.472, 100),
+            _area("Retorno largo", "dead_zone", -66.840, 10.450, -66.822, 10.466, 50),
+            _area("Sin cobertura", "blocked", -66.818, 10.468, -66.798, 10.492),
+        ],
+    },
     # (código, tipo, valor, mínimo en $)
     "coupons": [("BIENVENIDO", "percent", 10, 5.0), ("ESQUINA2", "fixed", 200, 12.0)],
     "hours": [(d, time(7, 0), time(23, 0)) for d in range(7)],
@@ -135,6 +160,13 @@ BRASA = {
     "min_order_usd_cents": 800,
     "free_delivery_from_usd_cents": None,
     "zones": [("El Hatillo y La Lagunita", 1.5, 35)],  # Arranque: una sola tarifa
+    # Queda listo, pero en Arranque no se usa: cobra la tarifa de arriba hasta pasar a Crece.
+    "gps": {
+        "store_lat": 10.44025, "store_lng": -66.83805, "base_fee_usd_cents": 150, "min_fee_usd_cents": 150,
+        "included_km": 2, "cost_per_km_usd_cents": 45, "cost_per_min_usd_cents": 3, "max_delivery_radius_km": 7,
+        "surge_enabled": False,
+        "zones": [_area("Subida a La Lagunita", "surcharge", -66.826, 10.418, -66.806, 10.434, 80)],
+    },
     "coupons": [("DELIVERYGRATIS", "free_delivery", 0, 15.0)],
     "hours": [(d, time(12, 0), time(22, 30)) for d in range(1, 7)],  # cierra los lunes
     "menu": [
@@ -241,6 +273,17 @@ async def _create_store(session, data: dict) -> Tenant:  # noqa: ANN001
 
     for i, (name, fee, eta) in enumerate(data["zones"]):
         session.add(DeliveryZone(tenant_id=tid, name=name, fee_usd_cents=_cents(fee), eta_minutes=eta, position=i))
+    gps = dict(data["gps"])
+    zones_geojson = {"type": "FeatureCollection", "features": gps.pop("zones")}
+    session.add(
+        DeliveryPricing(
+            tenant_id=tid,
+            mode="route",
+            store_h3=h3.latlng_to_cell(gps["store_lat"], gps["store_lng"], H3_RES),
+            delivery_zones_geojson=zones_geojson,
+            **gps,
+        )
+    )
     for code, kind, value, min_usd in data["coupons"]:
         session.add(Coupon(tenant_id=tid, code=code, kind=kind, value=value, min_order_usd_cents=_cents(min_usd)))
     for weekday, opens, closes in data["hours"]:

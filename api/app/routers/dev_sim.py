@@ -4,6 +4,8 @@ Imita lo que haría el banco del cliente: R4 consulta, el pago entra y R4 notifi
 Usa exactamente la misma ruta de código que los avisos reales.
 """
 
+import asyncio
+import math
 import random
 import uuid
 from datetime import datetime
@@ -14,9 +16,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import tracking
 from ..config import settings
 from ..crypto import decrypt
-from ..db import get_session
+from ..db import SessionLocal, get_session
 from ..hours import TZ
 from ..models import Order, R4Credentials, Tenant
 from ..orders import normalize_cedula, normalize_phone
@@ -99,3 +102,59 @@ async def simulate_pago_movil(
         notifica["IdCliente"] = cedula
     await ingest(session, "notifica", notifica, token, background)
     return SimulatedResult(reference=reference, amount=amount)
+
+
+# --- Motorizado simulado ---------------------------------------------------------------
+
+delivery_router = APIRouter(prefix="/api/dev/delivery", tags=["simulador de delivery"])
+
+
+class SimulatedRide(BaseModel):
+    order_id: uuid.UUID
+    seconds: int = Field(default=40, ge=2, le=180)
+
+
+def _along(points: list[list[float]], steps: int) -> list[tuple[float, float, float]]:
+    """Reparte la ruta en pasos iguales: (lat, lng, rumbo)."""
+    lengths = [math.dist(a, b) for a, b in zip(points, points[1:], strict=False)]
+    total = sum(lengths) or 1.0
+    out: list[tuple[float, float, float]] = []
+    for n in range(steps + 1):
+        left = total * n / steps
+        for (x1, y1), (x2, y2), size in zip(points, points[1:], lengths, strict=False):
+            if left <= size or (x2, y2) == tuple(points[-1]):
+                t = min(1.0, left / size) if size else 1.0
+                heading = math.degrees(math.atan2((x2 - x1) * math.cos(math.radians(y1)), y2 - y1)) % 360
+                out.append((y1 + (y2 - y1) * t, x1 + (x2 - x1) * t, heading))
+                break
+            left -= size
+    return out
+
+
+async def _ride(order_id: uuid.UUID, seconds: int) -> None:
+    async with SessionLocal() as session:
+        order = await session.get(Order, order_id)
+        points = (order.route_polyline or {}).get("coordinates", []) if order else []
+    if len(points) < 2:
+        return
+    for lat, lng, heading in _along(points, max(1, seconds // 2)):
+        async with SessionLocal() as session:
+            order = await session.get(Order, order_id)
+            if order is None or order.status != "on_the_way":
+                return
+            await tracking.move_driver(session, order, lat, lng, heading)
+        await asyncio.sleep(2)
+
+
+@delivery_router.post("/ride", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(_require_simulator)])
+async def simulate_ride(
+    data: SimulatedRide, background: BackgroundTasks, session: Annotated[AsyncSession, Depends(get_session)]
+) -> dict[str, bool]:
+    """Mueve la moto por la ruta del pedido, como si el motorizado compartiera su GPS."""
+    order = await session.get(Order, data.order_id)
+    if order is None or tracking.order_map(order) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ese pedido no tiene un delivery por GPS abierto.")
+    if order.status != "on_the_way":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Primero marca que el pedido salió.")
+    background.add_task(_ride, order.id, data.seconds)
+    return {"ok": True}

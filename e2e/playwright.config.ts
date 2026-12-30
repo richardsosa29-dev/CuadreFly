@@ -28,5 +28,24 @@ export default defineConfig({
     { name: 'tienda-android', testMatch: /tienda\.spec/, use: { ...devices['Pixel 7'] } },
     { name: 'tienda-iphone', testMatch: /tienda\.spec/, use: { ...devices['iPhone 13'] } },
     { name: 'panel', testMatch: /(panel|venta|codigo|plantillas|planes)\.spec/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'mapa',
+      testMatch: /delivery\.spec/,
+      use: {
+        ...devices['Desktop Chrome'],
+        // Sin la IP simulada: Cloudflare rechaza esa cabecera y no entregaría las calles del mapa.
+        extraHTTPHeaders: {},
+        // El GPS del navegador exige https o localhost: dentro de Docker, «localhost» es la web de pruebas.
+        baseURL: process.env.BASE_URL === 'http://web' ? 'http://localhost' : (process.env.BASE_URL ?? 'http://localhost:8090'),
+        launchOptions: {
+          args: [
+            ...(process.env.BASE_URL === 'http://web' ? ['--host-resolver-rules=MAP localhost web'] : []),
+            // MapLibre dibuja con WebGL: sin tarjeta gráfica, por software.
+            '--use-angle=swiftshader',
+            '--enable-unsafe-swiftshader',
+          ],
+        },
+      },
+    },
   ],
 })

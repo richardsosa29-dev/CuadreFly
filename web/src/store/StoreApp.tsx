@@ -79,6 +79,7 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
   if (!data) return <StoreSkeleton />
 
   // Si la tienda no ofrece el modo guardado, se usa el que sí ofrece; una zona que ya no existe se olvida.
+  const byZone = !data.store.gps || (Boolean(prefs.byZone) && data.store.zones.length > 0)
   const effectivePrefs: CheckoutPrefs = {
     ...prefs,
     mode:
@@ -87,7 +88,10 @@ export default function StoreApp({ slug, base }: { slug: string; base: string })
         : prefs.mode === 'pickup' && !data.store.pickup_enabled
           ? 'delivery'
           : prefs.mode,
-    zoneId: data.store.zones.some((z) => z.id === prefs.zoneId) ? prefs.zoneId : null,
+    // Con GPS se usa el pin o la zona, nunca los dos.
+    byZone,
+    pin: byZone ? null : (prefs.pin ?? null),
+    zoneId: byZone && data.store.zones.some((z) => z.id === prefs.zoneId) ? prefs.zoneId : null,
   }
 
   const color = preview.color ?? data.store.brand_color

@@ -12,6 +12,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, exists, select
 
+from .. import delivery_pricing
 from ..media import Kind, delete_image, save_image
 from ..models import AuditEvent, BusinessHours, DeliveryZone, Order
 from ..orders import format_phone, normalize_phone
@@ -197,11 +198,12 @@ async def _delivery(ctx: TenantContext, notes: list[str] | None = None) -> Deliv
     )
 
 
-def _check(data: DeliverySettings) -> str | None:
+def _check(data: DeliverySettings, by_route: bool) -> str | None:
     """Reglas que cruzan campos. Devuelve el primer problema en palabras del dueño."""
     if not data.delivery_enabled and not data.pickup_enabled:
         return "Activa al menos delivery o pick-up: si no, nadie puede pedir."
-    if data.delivery_enabled and not any(z.is_active for z in data.zones):
+    # Con la tarifa por ruta las zonas son solo un respaldo: puede no haber ninguna.
+    if data.delivery_enabled and not by_route and not any(z.is_active for z in data.zones):
         return "Para ofrecer delivery necesitas al menos una zona activa."
     names = [z.name.strip().lower() for z in data.zones]
     if len(names) != len(set(names)):
@@ -228,7 +230,7 @@ async def get_delivery(ctx: PanelTenant) -> DeliveryOut:
 @router.put("/delivery", response_model=DeliveryOut)
 async def put_delivery(ctx: PanelTenant, data: DeliverySettings) -> DeliveryOut:
     ctx.require_role(MANAGERS, _ONLY_MANAGERS)
-    problem = _check(data)
+    problem = _check(data, by_route=await delivery_pricing.active(ctx) is not None)
     if problem:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, problem)
     whatsapp = None

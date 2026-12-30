@@ -124,6 +124,8 @@ function Status() {
   const parts =
     prefs.mode === 'pickup'
       ? [`Listo en ${store.prep_minutes} min`]
+      : store.gps
+        ? ['Marca tu ubicación y ves el precio del delivery', free != null && `gratis desde ${usd(free)}`]
       : etas.length
         ? [
             `Llega en ${Math.min(...etas)} a ${Math.max(...etas)} min`,
@@ -179,7 +181,13 @@ function Footer() {
             </a>
           )}
         </div>
-        {store.delivery_enabled && store.zones.length > 0 && (
+        {store.delivery_enabled && store.gps && (
+          <div>
+            <h3>Delivery</h3>
+            <p>Hasta {store.gps.radius_km.toLocaleString('es-VE')} km del local. Marcas tu ubicación y ves el precio.</p>
+          </div>
+        )}
+        {store.delivery_enabled && !store.gps && store.zones.length > 0 && (
           <div>
             <h3>Delivery</h3>
             <ul>

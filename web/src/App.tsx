@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import DevBank from './DevBank'
 import Landing from './landing/Landing'
 import PanelApp from './panel/PanelApp'
 import StoreApp from './store/StoreApp'
+
+// La página del motorizado: se abre con el enlace que le manda la caja.
+const DriverPage = lazy(() => import('./driver/DriverPage'))
 
 // «tiendas» es el destino del CNAME de los dominios propios (docs/DESPLIEGUE.md §9).
 const RESERVED = new Set(['www', 'app', 'panel', 'admin', 'api', 'tiendas'])
@@ -107,6 +110,14 @@ export default function App() {
   return (
     <Routes>
       <Route path="/panel/*" element={<PanelApp />} />
+      <Route
+        path="/moto"
+        element={
+          <Suspense fallback={<div className="host-loading" aria-busy="true" />}>
+            <DriverPage />
+          </Suspense>
+        }
+      />
       {hostSlug ? (
         <Route path="/*" element={<StoreApp slug={hostSlug} base="" />} />
       ) : customHost ? (

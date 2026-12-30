@@ -6,6 +6,7 @@ from datetime import date, datetime
 from fastapi import APIRouter
 from pydantic import BaseModel
 
+from .. import delivery_pricing
 from ..config import settings
 from ..hours import TZ, store_status
 from ..models import BusinessHours, Category, Product, R4Credentials
@@ -28,6 +29,12 @@ class ZoneOut(BaseModel):
     fee_usd_cents: int
     fee_bs_cents: int
     eta_minutes: int
+
+
+class GpsOut(BaseModel):
+    lat: float
+    lng: float
+    radius_km: float
 
 
 class StoreOut(BaseModel):
@@ -53,6 +60,7 @@ class StoreOut(BaseModel):
     next_open_at: datetime | None
     closed_message: str | None
     zones: list[ZoneOut]
+    gps: GpsOut | None  # delivery por ruta: el cliente marca su pin
     # Cobro en línea con Pago Móvil conciliado (R4 conectado).
     online_payment: bool
     # Demo: muestra el botón para simular el pago desde el banco.
@@ -115,6 +123,7 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
     status_ = store_status(t, list(hours))
 
     zones = await usable_zones(ctx)
+    pricing = await delivery_pricing.active(ctx)
 
     categories = (
         await s.execute(ctx.select(Category).where(Category.is_active).order_by(Category.position))
@@ -161,6 +170,9 @@ async def storefront(ctx: PublicTenant) -> StorefrontOut:
                 )
                 for z in zones
             ],
+            gps=GpsOut(lat=pricing.store_lat, lng=pricing.store_lng, radius_km=float(pricing.max_delivery_radius_km))
+            if pricing
+            else None,
             online_payment=online,
             payment_simulator=online and settings.r4_mode == "simulator" and r4.environment == "simulator",
         ),

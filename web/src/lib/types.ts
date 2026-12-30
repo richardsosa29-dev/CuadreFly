@@ -29,6 +29,8 @@ export type Store = {
   next_open_at: string | null
   closed_message: string | null
   zones: Zone[]
+  /** Delivery por ruta: el cliente marca su pin. null: la tienda cobra por zonas. */
+  gps: { lat: number; lng: number; radius_km: number } | null
   online_payment: boolean
   payment_simulator: boolean
 }

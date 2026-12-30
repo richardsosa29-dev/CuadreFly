@@ -184,4 +184,4 @@ def test_cadena_llega_hasta_cinco_tiendas_por_dueno(admin, plan):
 
 def test_la_cocina_consulta_el_plan():
     r = login("cocina@laesquina.test").get("/api/panel/laesquina/plan").json()
-    assert r["name"] == "Crece" and r["features"] == ["cash", "online_payment", "zones"]
+    assert r["name"] == "Crece" and r["features"] == ["cash", "gps", "online_payment", "zones"]

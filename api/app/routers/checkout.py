@@ -1,6 +1,7 @@
 """Compra en la tienda: cotización, franjas, creación del pedido y seguimiento."""
 
 import uuid
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from urllib.parse import quote as urlquote
 
@@ -8,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 
-from .. import events, order_limits
+from .. import delivery_pricing, events, order_limits, tracking
 from ..config import settings
 from ..hours import TZ, format_when
 from ..models import DeliveryZone, Order, Payment, R4Credentials
@@ -19,6 +20,7 @@ from ..orders import (
     OrderDraft,
     Quote,
     create_order,
+    delivery_label,
     format_phone,
     normalize_phone,
     quote,
@@ -26,7 +28,7 @@ from ..orders import (
     whatsapp_message,
 )
 from ..r4.reconcile import mark_paid
-from ..ratelimit import client_ip
+from ..ratelimit import client_ip, count
 from ..plans import has
 from ..rates import current_rate
 from ..tenancy import PublicTenant
@@ -50,12 +52,28 @@ class LineOut(BaseModel):
     line_total_usd_cents: int
 
 
+class DeliveryQuoteOut(BaseModel):
+    """Delivery por GPS: ruta, precio desglosado y la firma que se manda al crear el pedido."""
+
+    distance_km: float
+    duration_min: int
+    estimated: bool  # sin proveedor de rutas: distancia aproximada
+    route: dict
+    h3_dest: str
+    fee_usd_cents: int
+    fee_bs_cents: int
+    breakdown: dict
+    token: str
+    expires_at: datetime
+
+
 class QuoteOut(BaseModel):
     lines: list[LineOut]
     subtotal_usd_cents: int
     discount_usd_cents: int
     coupon_code: str | None
     delivery_fee_usd_cents: int
+    delivery: DeliveryQuoteOut | None = None
     free_delivery_from_usd_cents: int | None
     total_usd_cents: int
     total_bs_cents: int
@@ -107,6 +125,7 @@ class OrderOut(BaseModel):
     payment_label: str
     whatsapp_url: str | None
     payment: PaymentInfo | None = None
+    map: tracking.OrderMap | None = None  # solo con delivery por GPS y mientras está abierto
 
 
 class ReferenceIn(BaseModel):
@@ -124,8 +143,28 @@ _NO_MATCH = (
 )
 
 
-def _quote_out(q: Quote, free_from: int | None) -> QuoteOut:
+def _delivery_out(ctx: PublicTenant, draft: OrderDraft, q: Quote) -> DeliveryQuoteOut | None:
+    d = q.delivery
+    if d is None or d.route is None or draft.dropoff is None:
+        return None
+    token, expires = delivery_pricing.sign(ctx.tenant_id, draft.dropoff, draft.scheduled_for, d)
+    return DeliveryQuoteOut(
+        distance_km=d.route.distance_km,
+        duration_min=d.route.duration_min,
+        estimated=d.route.estimated,
+        route=d.route.geometry,
+        h3_dest=d.h3_dest,
+        fee_usd_cents=d.breakdown.fee_usd_cents,
+        fee_bs_cents=usd_to_bs_cents(d.breakdown.fee_usd_cents, q.rate),
+        breakdown=asdict(d.breakdown),
+        token=token,
+        expires_at=expires,
+    )
+
+
+def _quote_out(q: Quote, free_from: int | None, delivery: DeliveryQuoteOut | None) -> QuoteOut:
     return QuoteOut(
+        delivery=delivery,
         lines=[LineOut(**line.__dict__) for line in q.lines],
         subtotal_usd_cents=q.subtotal_usd_cents,
         discount_usd_cents=q.discount_usd_cents,
@@ -140,10 +179,16 @@ def _quote_out(q: Quote, free_from: int | None) -> QuoteOut:
 
 
 @router.post("/quote", response_model=QuoteOut)
-async def get_quote(ctx: PublicTenant, draft: OrderDraft) -> QuoteOut:
+async def get_quote(ctx: PublicTenant, draft: OrderDraft, request: Request) -> QuoteOut:
     """Total real del carrito. No crea nada; los problemas se devuelven para mostrarlos."""
+    if draft.dropoff is not None:
+        # Cada pin nuevo puede costar una consulta al proveedor de rutas.
+        if await count(f"routeq:{client_ip(request)}", 60) > settings.route_quotes_per_ip_minute:
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS, "Moviste el pin muchas veces seguidas. Espera un minuto."
+            )
     q = await quote(ctx, draft)
-    return _quote_out(q, ctx.tenant.free_delivery_from_usd_cents)
+    return _quote_out(q, ctx.tenant.free_delivery_from_usd_cents, _delivery_out(ctx, draft, q))
 
 
 @router.get("/slots", response_model=list[SlotOut])
@@ -354,10 +399,11 @@ async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:
         total_usd_cents=order.total_usd_cents,
         total_bs_cents=order.total_bs_cents,
         rate=f"{order.rate:.4f}",
-        zone_name=zone_name,
+        zone_name=delivery_label(order, zone_name),
         address=None,  # nunca en la página pública: la tienda la ve en su panel
         customer_name=order.customer_name.split()[0] if order.customer_name.strip() else "",
         payment_label=PAYMENT_LABELS.get(order.payment_method, order.payment_method),
         whatsapp_url=wa,
         payment=payment_info,
+        map=tracking.order_map(order),
     )

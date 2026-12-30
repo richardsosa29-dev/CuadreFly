@@ -68,6 +68,14 @@ class Settings(BaseSettings):
     # Código por correo al entrar. «off» solo a propósito, mientras no haya servicio de correo.
     login_code: Literal["on", "off"] = "on"
 
+    # Delivery por GPS (routing.py). ROUTING_API_URL: un servidor OSRM. El público es solo para
+    # desarrollo: no da garantías y puede cortar a un servicio comercial. Vacío, o si falla:
+    # distancia estimada (línea recta × 1,35). Con MAPBOX_TOKEN se usa Mapbox en vez de OSRM.
+    routing_api_url: str = ""
+    mapbox_token: str | None = None
+    # Cotizaciones con mapa por IP por minuto: cada pin nuevo puede consultar al proveedor de rutas.
+    route_quotes_per_ip_minute: int = 60
+
     # Zona de contacto de la página de venta: solicitudes por IP por hora.
     contact_tries_per_hour: int = 5
 

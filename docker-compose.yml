@@ -29,6 +29,8 @@ services:
       DATABASE_URL: postgresql+psycopg://cuadrefly:cuadrefly@db:5432/cuadrefly
       REDIS_URL: redis://redis:6379/0
       WATCHFILES_FORCE_POLLING: "true"
+      # Rutas por calles: el OSRM público sirve para desarrollar, no para vender (docs/DESPLIEGUE.md).
+      ROUTING_API_URL: ${ROUTING_API_URL-https://router.project-osrm.org}
       # Los correos van al buzón de prueba: http://localhost:8025
       SMTP_HOST: correo
       SMTP_PORT: "1025"
@@ -73,6 +75,7 @@ services:
       API_TARGET: http://api:8000
       # WhatsApp de ventas (SALES_WHATSAPP en .env). Vacío: WhatsApp pide elegir contacto.
       VITE_SALES_WHATSAPP: ${SALES_WHATSAPP:-}
+      VITE_MAP_TILES_URL: ${VITE_MAP_TILES_URL:-}
       CHOKIDAR_USEPOLLING: "true"
     volumes:
       - ./web:/app

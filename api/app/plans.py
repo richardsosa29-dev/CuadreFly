@@ -12,10 +12,10 @@ from .models import DeliveryZone, Tenant
 from .tenancy import TenantContext
 
 Plan = Literal["esencial", "pro", "completo"]
-Feature = Literal["online_payment", "cash", "zones"]
+Feature = Literal["online_payment", "cash", "zones", "gps"]
 
 PLAN_NAMES: dict[str, str] = {"esencial": "Arranque", "pro": "Crece", "completo": "Cadena"}
-_GROWS: frozenset[Feature] = frozenset({"online_payment", "cash", "zones"})
+_GROWS: frozenset[Feature] = frozenset({"online_payment", "cash", "zones", "gps"})
 PLAN_FEATURES: dict[str, frozenset[Feature]] = {"esencial": frozenset(), "pro": _GROWS, "completo": _GROWS}
 
 # Tiendas en Cadena que puede tener un mismo dueño.

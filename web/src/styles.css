@@ -2741,3 +2741,115 @@ body {
 .admin-domain-list li > [role='status'] {
   flex-basis: 100%;
 }
+
+/* --- Delivery por GPS: mapa, resultado de la cotización y recorrido --- */
+
+.map-box {
+  position: relative;
+  height: 320px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  /* El suelo del mapa: así no hay salto de color mientras carga. */
+  background: #f1f1ee;
+}
+
+.map-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: #5b554d;
+  font-size: 0.875rem;
+}
+
+.dropoff,
+.ride {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dropoff-result {
+  min-height: 3rem;
+  transition: opacity 150ms ease;
+}
+
+.dropoff-result.is-loading {
+  opacity: 0.55;
+}
+
+.dropoff-result p {
+  margin: 0;
+}
+
+.dropoff-fee {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 1.125rem;
+}
+
+.dropoff-fee span {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dropoff-result summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.breakdown {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.link-btn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ride-status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.driver-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

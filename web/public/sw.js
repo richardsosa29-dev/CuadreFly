@@ -32,7 +32,7 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin) {
     if (req.mode === 'navigate') {
-      if (url.pathname.startsWith('/panel') || url.pathname.startsWith('/banco')) return
+      if (url.pathname.startsWith('/panel') || url.pathname.startsWith('/banco') || url.pathname.startsWith('/moto')) return
       event.respondWith(networkFirst(req, SHELL))
       return
     }

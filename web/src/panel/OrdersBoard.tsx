@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { bs, usd } from '../lib/format'
 import { canCancelOrders, isKitchen, type Role } from './roles'
+import type { DriverPosition } from '../lib/geo'
+import DriverDialog from './DriverDialog'
 import { IconPlus } from './icons'
 import ManualOrder from './ManualOrder'
 import { useLiveEvents } from './useLiveEvents'
@@ -19,6 +21,7 @@ type PanelOrder = {
   customer_phone: string
   zone_name: string | null
   address: string | null
+  map_url: string | null
   notes: string | null
   payment_label: string
   total_usd_cents: number
@@ -103,7 +106,12 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
     }
   }, [slug, notify])
 
+  const [riders, setRiders] = useState<Record<string, DriverPosition>>({})
+  const [riding, setRiding] = useState<PanelOrder | null>(null)
+
   const live = useLiveEvents(slug, (event) => {
+    if (event.type === 'driver.location_updated')
+      setRiders((prev) => ({ ...prev, [String(event.order_id)]: event.driver as DriverPosition }))
     if (event.type === 'order.new' || event.type === 'order.paid') notify(typeof event.number === 'number' ? [event.number] : [])
     if (event.type.startsWith('order.') || event.type === 'hello') load()
   })
@@ -189,7 +197,7 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
               </h3>
               {list.length === 0 && <p className="col-empty">{col.empty}</p>}
               {list.map((o) => (
-                <OrderCard key={o.id} order={o} now={now} role={role} onMove={(s) => move(o, s)} />
+                <OrderCard key={o.id} order={o} now={now} role={role} onMove={(s) => move(o, s)} onRider={() => setRiding(o)} />
               ))}
             </div>
           )
@@ -208,6 +216,14 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
             ))}
           </ul>
         </details>
+      )}
+      {riding && (
+        <DriverDialog
+          slug={slug}
+          order={orders?.find((o) => o.id === riding.id) ?? riding}
+          position={riders[riding.id] ?? null}
+          onClose={() => setRiding(null)}
+        />
       )}
       {manual && (
         <ManualOrder
@@ -235,11 +251,13 @@ function OrderCard({
   now,
   role,
   onMove,
+  onRider,
 }: {
   order: PanelOrder
   now: number
   role: Role
   onMove: (s: string) => void
+  onRider: () => void
 }) {
   // La cocina solo pasa a «En preparación» y «Listo»; la entrega y la cancelación son de caja.
   const actions = nextActions(o).filter(([s]) => !isKitchen(role) || s === 'preparing' || s === 'ready')
@@ -272,6 +290,14 @@ function OrderCard({
           <>
             <br />
             {o.zone_name}: {o.address}
+            {o.map_url && (
+              <>
+                {' '}
+                <a href={o.map_url} target="_blank" rel="noreferrer">
+                  Ver en el mapa
+                </a>
+              </>
+            )}
           </>
         )}
         {o.notes && (
@@ -294,6 +320,11 @@ function OrderCard({
               onClick={() => window.confirm(`¿Cancelar el pedido #${o.number}?`) && onMove('cancelled')}
             >
               Cancelar
+            </button>
+          )}
+          {o.map_url && !isKitchen(role) && ['preparing', 'ready', 'on_the_way'].includes(o.status) && (
+            <button className="btn btn-outline small" onClick={onRider}>
+              Motorizado
             </button>
           )}
           {actions.map(([s, label]) => (

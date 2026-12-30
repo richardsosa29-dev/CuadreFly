@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, type Problem } from '../lib/api'
+import type { Breakdown } from '../lib/Breakdown'
 import type { CartLine } from '../lib/cart'
+import type { LatLng, Line } from '../lib/geo'
 
 export type QuoteLine = {
   product_id: string
@@ -12,12 +14,27 @@ export type QuoteLine = {
   line_total_usd_cents: number
 }
 
+/** Delivery por GPS: la ruta, el precio por partes y la firma que se manda al crear el pedido. */
+export type DeliveryQuote = {
+  distance_km: number
+  duration_min: number
+  estimated: boolean
+  route: Line
+  h3_dest: string
+  fee_usd_cents: number
+  fee_bs_cents: number
+  breakdown: Breakdown
+  token: string
+  expires_at: string
+}
+
 export type Quote = {
   lines: QuoteLine[]
   subtotal_usd_cents: number
   discount_usd_cents: number
   coupon_code: string | null
   delivery_fee_usd_cents: number
+  delivery: DeliveryQuote | null
   free_delivery_from_usd_cents: number | null
   total_usd_cents: number
   total_bs_cents: number
@@ -28,6 +45,8 @@ export type Quote = {
 export type Draft = {
   fulfillment: 'delivery' | 'pickup'
   zone_id: string | null
+  /** Pin del cliente, en las tiendas que cobran por distancia. */
+  dropoff?: LatLng | null
   address?: string | null
   scheduled_for: string | null
   coupon_code: string | null
@@ -47,14 +66,26 @@ export function useQuote(slug: string, lines: CartLine[], draft: Draft) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
+  // Vuelve a pedir la cotización aunque nada haya cambiado (la firma del delivery vence).
+  const [round, setRound] = useState(0)
+  const refresh = useCallback(() => setRound((n) => n + 1), [])
+
   const { fulfillment, zone_id, scheduled_for, coupon_code } = draft
+  const dropoff = draft.dropoff ? JSON.stringify(draft.dropoff) : null
   // La dirección no cambia el total, así que no dispara una nueva cotización.
   const body = useMemo(
     () =>
       lines.length
-        ? JSON.stringify({ fulfillment, zone_id, scheduled_for, coupon_code, items: draftItems(lines) })
+        ? JSON.stringify({
+            fulfillment,
+            zone_id,
+            dropoff: dropoff && JSON.parse(dropoff),
+            scheduled_for,
+            coupon_code,
+            items: draftItems(lines),
+          })
         : null,
-    [lines, fulfillment, zone_id, scheduled_for, coupon_code],
+    [lines, fulfillment, zone_id, dropoff, scheduled_for, coupon_code],
   )
 
   useEffect(() => {
@@ -73,12 +104,20 @@ export function useQuote(slug: string, lines: CartLine[], draft: Draft) {
         })
         .catch((e) => alive && setError(e instanceof ApiError ? e.message : 'No pudimos calcular el total.'))
         .finally(() => alive && setLoading(false))
-    }, 250)
+    }, dropoff ? 400 : 250)
     return () => {
       alive = false
       window.clearTimeout(timer)
     }
-  }, [slug, body])
+  }, [slug, body, dropoff, round])
 
-  return { quote, error, loading }
+  // La firma dura 5 minutos: se renueva uno antes, mientras el cliente llena sus datos.
+  const expires = quote?.delivery?.expires_at
+  useEffect(() => {
+    if (!expires) return
+    const timer = window.setTimeout(refresh, Math.max(10_000, new Date(expires).getTime() - Date.now() - 60_000))
+    return () => window.clearTimeout(timer)
+  }, [expires, refresh])
+
+  return { quote, error, loading, refresh }
 }
