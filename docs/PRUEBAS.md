@@ -78,11 +78,11 @@ Hazlas en este orden: el cliente genera los pedidos que luego atienden la cocina
 ### 5.1 Visitante: página de venta
 
 1. Abre http://localhost:5173. Arriba ves la portada con el teléfono que muestra una tienda.
-2. Baja despacio: cada sección aparece suave al entrar en pantalla (funciones, cómo empezar, planes, preguntas).
+2. En **Cuatro plantillas**, toca Carta, Mostrador, Brasa y Vitrina: cambia la imagen. «Abrir la tienda …» lleva a la tienda de ejemplo con ese diseño.
 3. Abre y cierra las preguntas frecuentes. Pulsa el botón de contacto: abre WhatsApp.
 4. Repite en vista de teléfono (F12 → Ctrl+Shift+M): nada se sale de la pantalla.
 
-Los precios de los planes todavía dicen «$XX» hasta definirlos.
+Mientras un plan no tenga precio (`PLANS` en `web/src/landing/Landing.tsx`), su botón dice «Preguntar el precio». Las imágenes son capturas de la aplicación: si cambia una pantalla que sale ahí, hay que capturarla de nuevo.
 
 ### 5.2 Cliente: comprar en La Esquina (con Pago Móvil)
 
@@ -235,7 +235,7 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
 | API y seguridad (pytest, 50 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto y Google |
-| De punta a punta (Playwright, 27 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas |
+| De punta a punta (Playwright, 29 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas |
 | Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más; con `-e RAPIDA=1` dura un minuto |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.

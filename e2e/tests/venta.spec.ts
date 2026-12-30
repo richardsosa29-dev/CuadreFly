@@ -3,7 +3,28 @@ import { expect, test } from '@playwright/test'
 test('la página de venta carga y muestra los planes', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
-  await expect(page.getByText(/planes/i).first()).toBeVisible()
+  await expect(page.locator('#planes article')).toHaveCount(3)
+  // Un plan sin precio invita a preguntarlo; nunca muestra un marcador.
+  await expect(page.locator('#planes')).not.toContainText('XX')
+})
+
+test('la página de venta enseña cada plantilla y abre su tienda', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Brasa/ }).click()
+  const foto = page.getByAltText('Plantilla Brasa en la computadora')
+  await foto.scrollIntoViewIfNeeded()
+  await expect(foto).toHaveJSProperty('complete', true)
+  expect(await foto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+  await page.getByRole('link', { name: 'Abrir la tienda Brasa' }).click()
+  await expect(page.locator('.store[data-template="brasa"]')).toBeVisible()
+})
+
+test('la página de venta no se desborda', async ({ page }) => {
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 760 })
+    await page.goto('/')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `ancho ${width}`).toBeLessThanOrEqual(0)
+  }
 })
 
 test('alguien deja sus datos en la zona de contacto', async ({ page }) => {

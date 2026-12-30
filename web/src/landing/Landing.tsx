@@ -1,16 +1,32 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { TEMPLATES, type TemplateId } from '../store/templates'
+import brasaPc from './img/brasa-pc.webp'
+import brasaTel from './img/brasa-tel.webp'
+import caja from './img/caja.webp'
+import cajaTel from './img/caja-tel.webp'
+import cartaPc from './img/carta-pc.webp'
+import cartaTel from './img/carta-tel.webp'
+import mostradorPc from './img/mostrador-pc.webp'
+import mostradorTel from './img/mostrador-tel.webp'
+import pagado from './img/pagado.webp'
+import pago from './img/pago.webp'
+import pedido from './img/pedido.webp'
+import vitrinaPc from './img/vitrina-pc.webp'
+import vitrinaTel from './img/vitrina-tel.webp'
 import './landing.css'
 
 /* --------------------------------------------------------------------------
    Página pública de venta (dominio raíz).
-   Los precios son marcadores: cámbialos en PLANS cuando estén confirmados.
+   Las imágenes son capturas de la aplicación, no dibujos: si cambia una pantalla
+   que sale aquí, hay que volver a capturarla.
+   Los precios van en PLANS; mientras un plan no tenga, invita a preguntarlo.
    El número de ventas sale de VITE_SALES_WHATSAPP (formato 58412…); sin él,
    WhatsApp abre el selector de contacto con el mensaje ya escrito.
    -------------------------------------------------------------------------- */
 
-const ROOT_DOMAIN = (import.meta.env.VITE_ROOT_DOMAIN ?? 'cuadrefly.app').toLowerCase()
 const SALES_WHATSAPP = (import.meta.env.VITE_SALES_WHATSAPP ?? '').replace(/\D/g, '')
+const FONT = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700;800&display=swap'
 
 function waLink(text: string) {
   const q = `text=${encodeURIComponent(text)}`
@@ -19,74 +35,85 @@ function waLink(text: string) {
 
 const HELLO = 'Hola, quiero conocer CuadreFly para mi restaurante.'
 
+const SHOTS: Record<TemplateId, { store: string; tel: string; pc: string }> = {
+  carta: { store: 'laesquina', tel: cartaTel, pc: cartaPc },
+  mostrador: { store: 'brasaypan', tel: mostradorTel, pc: mostradorPc },
+  brasa: { store: 'brasaypan', tel: brasaTel, pc: brasaPc },
+  vitrina: { store: 'laesquina', tel: vitrinaTel, pc: vitrinaPc },
+}
+
 type Plan = {
   name: string
-  price: string // marcador: monto en USD por confirmar
+  price: number | null // USD al mes; null = todavía sin publicar
   blurb: string
   features: string[]
-  featured?: boolean
 }
 
 const PLANS: Plan[] = [
   {
     name: 'Arranque',
-    price: 'XX',
-    blurb: 'Para salir a vender en línea esta misma semana.',
-    features: ['Tienda con tu marca y subdominio', 'Menú con fotos, $ y Bs', 'Pedidos al panel y a WhatsApp', 'App instalable (PWA)'],
+    price: null,
+    blurb: 'Tu tienda, con los pedidos por WhatsApp.',
+    features: ['Las cuatro plantillas, con tu logo y color', 'Menú con fotos y precios en $ y Bs', 'Pedidos en el panel y en WhatsApp', 'Se instala en el teléfono del cliente'],
   },
   {
     name: 'Crece',
-    price: 'XX',
-    blurb: 'Cobra por Pago Móvil sin revisar capturas.',
-    features: [
-      'Todo lo de Arranque',
-      'Pago Móvil conciliado con R4',
-      'Panel de pedidos en vivo',
-      'Caja y cuadre del día',
-      'Delivery por zonas',
-    ],
-    featured: true,
+    price: null,
+    blurb: 'Tu tienda, con el Pago Móvil confirmado.',
+    features: ['Todo lo de Arranque', 'Pago Móvil verificado con R4', 'Caja del día por método de pago', 'Delivery por zonas'],
   },
   {
     name: 'Cadena',
-    price: 'XX',
-    blurb: 'Varias sucursales, un solo control.',
-    features: ['Todo lo de Crece', 'Varias tiendas en una cuenta', 'Usuarios por rol', 'Acompañamiento en la puesta en marcha'],
+    price: null,
+    blurb: 'Varias sucursales en una sola cuenta.',
+    features: ['Todo lo de Crece', 'Una tienda por sucursal', 'Usuarios de caja y cocina en cada una', 'Te acompañamos en la puesta en marcha'],
   },
+]
+
+const PANEL: [string, string][] = [
+  ['Pedidos', 'Entran solos y con sonido. La cocina los pasa de nuevos a listos con un toque.'],
+  ['Pedido manual', 'El que llama o llega al mostrador se carga en la misma lista.'],
+  ['Menú', 'Cambias un precio o marcas un plato agotado y la tienda se actualiza.'],
+  ['Delivery', 'Cada zona con su tarifa y su tiempo. El cliente lo ve antes de pagar.'],
+  ['Caja', 'Cuánto entró por Pago Móvil, efectivo, Zelle o punto, sin sumar a mano.'],
+  ['Equipo', 'La cocina entra solo a los pedidos. La caja y los pagos, quien tú decidas.'],
+]
+
+const STEPS: [string, string][] = [
+  ['Nos escribes', 'Cuéntanos qué vendes y creamos tu cuenta.'],
+  ['Cargas el menú', 'Desde el panel, o nos pasas tu Excel y lo importamos.'],
+  ['Compartes el enlace', 'En tu Instagram, tu WhatsApp o un QR en la mesa.'],
 ]
 
 const FAQS: [string, string][] = [
   [
-    '¿Necesito saber de tecnología?',
-    'No. Te ayudamos a cargar el menú, subes tu logo y eliges tus colores desde el panel. Si sabes usar WhatsApp, sabes usar CuadreFly.',
+    '¿Cómo sabe la tienda que el cliente pagó?',
+    'El cliente escribe su cédula y paga el monto exacto por Pago Móvil. R4 avisa que entró el dinero, CuadreFly lo une con el pedido por la cédula y el monto, y lo marca como pagado. Si pagó desde otra cédula, escribe la referencia.',
   ],
   [
-    '¿Cómo funciona el Pago Móvil conciliado?',
-    'El cliente paga por Pago Móvil y escribe la referencia. CuadreFly la verifica con R4 y marca el pedido como pagado en el panel. Ya no hace falta revisar capturas ni el estado de cuenta.',
+    '¿Los precios salen en bolívares?',
+    'Tú los cargas en dólares y la tienda muestra los dos, a la tasa del día. Al pagar, la tasa queda fija 15 minutos para ese pedido.',
   ],
+  ['¿Mis clientes tienen que descargar algo?', 'No, la tienda abre desde un enlace. Quien quiera la instala en su teléfono como una aplicación más.'],
   [
-    '¿Los precios se muestran en bolívares?',
-    'Cargas tus precios en dólares y la tienda muestra también el monto en bolívares a la tasa del día. Al pagar, la tasa queda congelada unos minutos para que el cliente no se lleve sorpresas.',
+    '¿Y si no tengo fotos de mis platos?',
+    'La plantilla Carta funciona con pocas fotos o ninguna. Puedes empezar con ella y cambiar cuando las tengas.',
   ],
-  [
-    '¿Mis clientes tienen que descargar algo?',
-    'No. La tienda abre desde un enlace. Si quieren, la pueden instalar en la pantalla de inicio como una app, sin pasar por la tienda de aplicaciones.',
-  ],
-  [
-    '¿Puedo tomar pedidos por teléfono o en el mostrador?',
-    'Sí. Con el pedido manual los cargas en segundos y entran al mismo panel y a la misma caja que los pedidos en línea.',
-  ],
-  [
-    '¿Cuánto tarda en estar lista mi tienda?',
-    'Con el menú a mano, la tienda puede quedar publicada el mismo día. Si tu menú está en Excel, lo importamos.',
-  ],
+  ['¿Necesito una computadora?', 'No. El panel funciona en el teléfono; en una computadora o tableta la cocina ve más pedidos a la vez.'],
+  ['¿Cuánto tarda en estar lista?', 'Con el menú a mano puede quedar publicada el mismo día.'],
 ]
 
 export default function Landing() {
   useEffect(() => {
     document.body.classList.add('theme-landing')
     const prevTitle = document.title
-    document.title = 'CuadreFly · Tienda en línea y Pago Móvil conciliado para restaurantes'
+    document.title = 'CuadreFly: tienda en línea para restaurantes, con Pago Móvil confirmado'
+    if (!document.querySelector(`link[href="${FONT}"]`)) {
+      const link = document.createElement('link')
+      link.rel = 'stylesheet'
+      link.href = FONT
+      document.head.appendChild(link)
+    }
     return () => {
       document.body.classList.remove('theme-landing')
       document.title = prevTitle
@@ -98,306 +125,167 @@ export default function Landing() {
       <a className="lp-skip" href="#contenido">
         Saltar al contenido
       </a>
-      <Nav />
-      <main id="contenido">
-        <Hero />
-        <Features />
-        <Steps />
-        <Plans />
-        <Faq />
-        <Contact />
-      </main>
-      <Footer />
-    </div>
-  )
-}
-
-/* --- Navegación ---------------------------------------------------------- */
-
-function Nav() {
-  const [scrolled, setScrolled] = useState(false)
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  return (
-    <header className={`lp-nav ${scrolled ? 'is-scrolled' : ''}`}>
-      <div className="lp-wrap lp-nav-in">
-        <a className="lp-logo" href="#top" aria-label="CuadreFly, inicio">
-          <LogoMark />
-          <span>CuadreFly</span>
-        </a>
-        <nav className="lp-nav-links" aria-label="Secciones">
-          <a href="#funciones">Funciones</a>
-          <a href="#como-empezar">Cómo empezar</a>
-          <a href="#planes">Planes</a>
-          <a href="#preguntas">Preguntas</a>
-        </nav>
-        <div className="lp-nav-actions">
-          <Link className="lp-btn lp-btn-ghost" to="/panel">
+      <header className="lp-nav">
+        <div className="lp-wrap lp-nav-in">
+          <a className="lp-logo" href="#contenido" aria-label="CuadreFly, inicio">
+            <LogoMark /> CuadreFly
+          </a>
+          <nav className="lp-nav-links" aria-label="Secciones">
+            <a href="#plantillas">Plantillas</a>
+            <a href="#pago-movil">Pago Móvil</a>
+            <a href="#panel">Panel</a>
+            <a href="#planes">Planes</a>
+          </nav>
+          <Link className="lp-nav-enter" to="/panel">
             Entrar
           </Link>
-          <a className="lp-btn lp-btn-primary lp-nav-cta" href="#contacto">
-            Quiero mi tienda
+          <a className="lp-btn lp-btn-red lp-nav-cta" href="#contacto">
+            Pedir mi tienda
           </a>
         </div>
-      </div>
-    </header>
+      </header>
+      <main id="contenido">
+        <Hero />
+        <Templates />
+        <Payment />
+        <Panel />
+        <Plans />
+        <Start />
+        <Contact />
+      </main>
+      <footer className="lp-footer">
+        <div className="lp-wrap lp-footer-in">
+          <span className="lp-logo">
+            <LogoMark /> CuadreFly
+          </span>
+          <nav aria-label="Enlaces del pie">
+            <a href="#planes">Planes</a>
+            <a href="#preguntas">Preguntas</a>
+            <a href="/creditos-fotos.txt">Créditos de las fotos</a>
+            <Link to="/panel">Entrar al panel</Link>
+          </nav>
+        </div>
+      </footer>
+    </div>
   )
 }
 
 /* --- Portada ------------------------------------------------------------- */
 
 function Hero() {
-  const step = (i: number) => ({ '--i': i }) as CSSProperties
   return (
-    <section className="lp-hero" id="top">
-      <div className="lp-hero-glow" aria-hidden="true" />
+    <section className="lp-hero lp-red">
       <div className="lp-wrap lp-hero-in">
         <div className="lp-hero-copy">
-          <p className="lp-eyebrow lp-rise" style={step(0)}>
-            Para restaurantes en Venezuela
-          </p>
-          <h1 className="lp-rise" style={step(1)}>
-            Tu tienda en línea, <span className="lp-grad-text">con el Pago Móvil ya cuadrado.</span>
-          </h1>
-          <p className="lp-lead lp-rise" style={step(2)}>
-            Menú con tu marca, pedidos en vivo y pagos verificados con R4. Tú cocinas; CuadreFly lleva la cuenta.
-          </p>
-          <div className="lp-hero-ctas lp-rise" style={step(3)}>
-            <a className="lp-btn lp-btn-primary lp-btn-lg" href={waLink(HELLO)} target="_blank" rel="noopener noreferrer">
-              <WhatsIcon />
-              Hablemos por WhatsApp
+          <h1>La tienda en línea de tu restaurante</h1>
+          <p>Tus clientes piden desde el teléfono y pagan por Pago Móvil. El pedido llega a tu cocina ya pagado, sin revisar capturas.</p>
+          <div className="lp-ctas">
+            <a className="lp-btn lp-btn-white" href={waLink(HELLO)} target="_blank" rel="noopener noreferrer">
+              <WhatsIcon /> Escribir por WhatsApp
             </a>
-            <Link className="lp-btn lp-btn-glass lp-btn-lg" to="/t/laesquina">
-              Ver tienda de demo
+            <Link className="lp-btn lp-btn-line" to="/t/laesquina">
+              Probar una tienda
             </Link>
           </div>
-          <ul className="lp-hero-points lp-rise" style={step(4)}>
-            <li>
-              <Check /> Precios en $ y Bs
-            </li>
-            <li>
-              <Check /> Sin capturas de pago
-            </li>
-            <li>
-              <Check /> Lista en un día
-            </li>
-          </ul>
         </div>
-
-        <div className="lp-hero-visual">
-          <PhoneMock />
+        <div className="lp-hero-phones">
+          <img src={cartaTel} width={560} height={1212} alt="Tienda de una arepera con la plantilla Carta" />
+          <img src={mostradorTel} width={560} height={1212} alt="Tienda de hamburguesas con la plantilla Mostrador" />
+          <img src={vitrinaTel} width={560} height={1212} alt="Tienda de una arepera con la plantilla Vitrina" />
         </div>
       </div>
     </section>
   )
 }
 
-function PhoneMock() {
-  const items = [
-    { name: 'Reina Pepiada', desc: 'Pollo, aguacate y mayonesa', usd: '4,50', bs: '1.125,00', tone: 'a' },
-    { name: 'Pabellón', desc: 'Carne mechada, caraotas y tajadas', usd: '6,00', bs: '1.500,00', tone: 'b' },
-    { name: 'Cachapa con queso', desc: 'Queso de mano', usd: '5,00', bs: '1.250,00', tone: 'c' },
-  ]
+/* --- Plantillas ---------------------------------------------------------- */
+
+function Templates() {
+  const [id, setId] = useState<TemplateId>('mostrador')
+  const shot = SHOTS[id]
+  const name = TEMPLATES.find((t) => t.id === id)!.name
   return (
-    <div className="lp-phone-stage" role="img" aria-label="Así se ve una tienda hecha con CuadreFly en el teléfono">
-      <div className="lp-phone">
-        <div className="lp-phone-notch" />
-        <div className="lp-phone-screen">
-          <div className="lp-ms-bar">Abierto · delivery 25–40 min</div>
-          <div className="lp-ms-head">
-            <span className="lp-ms-logo">A</span>
-            <span className="lp-ms-name">Arepera La Esquina</span>
-            <span className="lp-ms-cart">2</span>
-          </div>
-          <div className="lp-ms-cover">
-            <strong>Arepas de verdad, hasta tu puerta.</strong>
-            <span>{`laesquina.${ROOT_DOMAIN}`}</span>
-          </div>
-          <div className="lp-ms-chips">
-            <span className="is-on">Arepas</span>
-            <span>Cachapas</span>
-            <span>Bebidas</span>
-          </div>
-          <div className="lp-ms-list">
-            {items.map((p) => (
-              <div className="lp-ms-item" key={p.name}>
-                <div>
-                  <b>{p.name}</b>
-                  <small>{p.desc}</small>
-                  <span className="lp-ms-price">
-                    ${p.usd} <em>Bs {p.bs}</em>
-                  </span>
-                </div>
-                <i className={`lp-ms-thumb tone-${p.tone}`} />
-              </div>
+    <section className="lp-section" id="plantillas">
+      <div className="lp-wrap">
+        <div className="lp-head">
+          <h2>Cuatro plantillas para tu tienda</h2>
+          <p>Elige la que va con tu comida y ponle tu logo y tu color. Puedes cambiarla cuando quieras sin volver a cargar el menú.</p>
+        </div>
+        <div className="lp-templates">
+          <div className="lp-template-list" role="group" aria-label="Plantillas">
+            {TEMPLATES.map((t) => (
+              <button key={t.id} type="button" aria-pressed={t.id === id} onClick={() => setId(t.id)}>
+                <strong>{t.name}</strong>
+                <span>{t.forWho}</span>
+              </button>
             ))}
           </div>
-          <div className="lp-ms-checkout">
-            <span>Ver carrito · 2</span>
-            <b>$10,50</b>
+          <div className="lp-stage">
+            <img key={`${id}-pc`} className="lp-stage-pc" src={shot.pc} width={1280} height={800} loading="lazy" alt={`Plantilla ${name} en la computadora`} />
+            <img key={`${id}-tel`} className="lp-stage-tel" src={shot.tel} width={560} height={1212} loading="lazy" alt={`Plantilla ${name} en el teléfono`} />
           </div>
-        </div>
-      </div>
-
-      <div className="lp-float lp-float-pay">
-        <span className="lp-float-icon ok">
-          <Check />
-        </span>
-        <div>
-          <b>Pago Móvil conciliado</b>
-          <small>Bs 2.625,00 · ref. 004512</small>
-        </div>
-      </div>
-      <div className="lp-float lp-float-order">
-        <span className="lp-live-dot" />
-        <div>
-          <b>Pedido #128 · nuevo</b>
-          <small>2 productos · delivery</small>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* --- Funciones ----------------------------------------------------------- */
-
-function Features() {
-  return (
-    <section className="lp-section" id="funciones">
-      <div className="lp-wrap">
-        <SectionHead
-          kicker="Funciones"
-          title="Todo lo que pasa entre el antojo y la caja"
-          text="Una sola herramienta para vender, cobrar y despachar. Sin hojas de cálculo ni capturas perdidas en el chat."
-        />
-        <div className="lp-bento">
-          <Feature className="lp-f-store" title="Tienda propia, con tu marca" text="Tu logo, tus colores y tu dirección: un subdominio listo para compartir en Instagram y WhatsApp.">
-            <div className="lp-fv-url">
-              <span className="lp-fv-lock" />
-              <span>
-                <b>tutienda</b>.{ROOT_DOMAIN}
-              </span>
-            </div>
-            <div className="lp-fv-swatches" aria-hidden="true">
-              <i style={{ background: '#c2410c' }} />
-              <i style={{ background: '#cc2e54' }} />
-              <i style={{ background: '#8a23d9' }} />
-              <i style={{ background: '#138a4f' }} />
-            </div>
-          </Feature>
-
-          <Feature className="lp-f-pay" title="Pago Móvil conciliado con R4" text="El cliente paga y CuadreFly verifica la referencia con el banco. El pedido pasa a pagado solo.">
-            <div className="lp-fv-receipt">
-              <div>
-                <small>Referencia</small>
-                <b>004512</b>
-              </div>
-              <div>
-                <small>Monto</small>
-                <b>Bs 2.625,00</b>
-              </div>
-              <span className="lp-fv-stamp">
-                <Check /> Verificado
-              </span>
-            </div>
-          </Feature>
-
-          <Feature className="lp-f-live" title="Pedidos en vivo" text="Cada pedido entra al panel al instante, con aviso sonoro. Muévelo de cocina a despacho con un toque.">
-            <div className="lp-fv-board" aria-hidden="true">
-              {['Nuevos', 'Cocina', 'Listos'].map((col, i) => (
-                <div key={col}>
-                  <small>{col}</small>
-                  {Array.from({ length: 3 - i }).map((_, j) => (
-                    <i key={j} className={i === 0 && j === 0 ? 'is-new' : ''} />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </Feature>
-
-          <Feature className="lp-f-cash" title="Caja que cuadra" text="Apertura, ventas por método de pago y cierre del día. Sabes cuánto hay y dónde está.">
-            <dl className="lp-fv-cash">
-              <div>
-                <dt>Pago Móvil</dt>
-                <dd>$312,00</dd>
-              </div>
-              <div>
-                <dt>Efectivo $</dt>
-                <dd>$148,50</dd>
-              </div>
-              <div className="is-total">
-                <dt>Cierre</dt>
-                <dd>$460,50</dd>
-              </div>
-            </dl>
-          </Feature>
-
-          <Feature className="lp-f-manual" title="Pedido manual" text="¿Llamaron por teléfono o pidieron en el mostrador? Cárgalo en segundos y entra al mismo flujo.">
-            <div className="lp-fv-manual" aria-hidden="true">
-              <span>Mostrador</span>
-              <span className="is-on">Teléfono</span>
-              <span>WhatsApp</span>
-            </div>
-          </Feature>
-
-          <Feature className="lp-f-zones" title="Delivery por zonas" text="Define zonas, tarifa y tiempo estimado. El cliente ve el costo antes de pagar.">
-            <div className="lp-fv-zones" aria-hidden="true">
-              <span>Centro · $1</span>
-              <span>Este · $2</span>
-              <span>Sur · $3</span>
-            </div>
-          </Feature>
-
-          <Feature className="lp-f-pwa" title="Se instala como app" text="Tus clientes la agregan a la pantalla de inicio. Sin tiendas de aplicaciones, sin descargas pesadas.">
-            <div className="lp-fv-home" aria-hidden="true">
-              <i />
-              <i />
-              <i className="is-app">A</i>
-              <i />
-            </div>
-          </Feature>
+          <Link className="lp-btn lp-btn-dark lp-stage-link" to={`/t/${shot.store}?plantilla=${id}`}>
+            Abrir la tienda {name}
+          </Link>
         </div>
       </div>
     </section>
   )
 }
 
-function Feature({ className, title, text, children }: { className: string; title: string; text: string; children?: ReactNode }) {
+/* --- Pago Móvil ---------------------------------------------------------- */
+
+function Payment() {
   return (
-    <article className={`lp-feature lp-reveal ${className}`}>
-      {children && <div className="lp-feature-visual">{children}</div>}
-      <h3>{title}</h3>
-      <p>{text}</p>
-    </article>
+    <section className="lp-section lp-ink" id="pago-movil">
+      <div className="lp-wrap">
+        <div className="lp-head">
+          <h2>El Pago Móvil se confirma solo</h2>
+          <p>Nadie manda captura y nadie abre la cuenta del banco para comprobarla. Este es un mismo pedido, de principio a fin.</p>
+        </div>
+        <ol className="lp-pay">
+          <li>
+            <h3>El cliente paga el monto exacto</h3>
+            <p>La tienda le da los datos para copiar y le guarda la tasa por 15 minutos.</p>
+            <img src={pago} width={780} height={1088} loading="lazy" alt="Pantalla de pago: monto en bolívares, banco, teléfono y RIF" />
+          </li>
+          <li>
+            <h3>R4 avisa que entró el dinero</h3>
+            <p>CuadreFly une el pago con el pedido por la cédula y el monto.</p>
+            <img src={pagado} width={780} height={550} loading="lazy" alt="Pantalla del cliente con el pago confirmado" />
+          </li>
+          <li>
+            <h3>La cocina lo recibe pagado</h3>
+            <p>Aparece en el panel con lo que pidió y a nombre de quién.</p>
+            <img className="lp-pay-order" src={pedido} loading="lazy" alt="Pedido marcado como pagado en el panel" />
+          </li>
+        </ol>
+      </div>
+    </section>
   )
 }
 
-/* --- Cómo empezar -------------------------------------------------------- */
+/* --- Panel --------------------------------------------------------------- */
 
-function Steps() {
-  const steps = [
-    ['Escríbenos', 'Nos cuentas de tu negocio por WhatsApp y creamos tu cuenta.'],
-    ['Carga tu menú', 'Fotos, precios en dólares y tu marca. Si lo tienes en Excel, lo importamos.'],
-    ['Comparte tu enlace', 'Publícalo en tus redes y empieza a recibir pedidos pagados.'],
-  ]
+function Panel() {
   return (
-    <section className="lp-section lp-section-tint" id="como-empezar">
-      <div className="lp-wrap">
-        <SectionHead kicker="Cómo empezar" title="Tres pasos y estás vendiendo" />
-        <ol className="lp-steps">
-          {steps.map(([t, d], i) => (
-            <li key={t} className="lp-step lp-reveal">
-              <span className="lp-step-n">{i + 1}</span>
-              <h3>{t}</h3>
-              <p>{d}</p>
-            </li>
+    <section className="lp-section" id="panel">
+      <div className="lp-wrap lp-panel">
+        <div>
+          <h2>Pedidos, menú y caja en un solo panel</h2>
+          <picture>
+            <source media="(max-width: 599px)" srcSet={cajaTel} />
+            <img src={caja} loading="lazy" alt="Caja del día: cobros por método de pago, en dólares y bolívares" />
+          </picture>
+        </div>
+        <dl>
+          {PANEL.map(([t, d]) => (
+            <div key={t}>
+              <dt>{t}</dt>
+              <dd>{d}</dd>
+            </div>
           ))}
-        </ol>
+        </dl>
       </div>
     </section>
   )
@@ -407,34 +295,36 @@ function Steps() {
 
 function Plans() {
   return (
-    <section className="lp-section lp-section-ink" id="planes">
+    <section className="lp-section lp-grey" id="planes">
       <div className="lp-wrap">
-        <SectionHead kicker="Planes" title="Un plan para cada momento de tu negocio" text="Precios mensuales en dólares. Sin contratos de permanencia." dark />
+        <div className="lp-head">
+          <h2>Planes por mes</h2>
+          <p>En dólares, sin contrato de permanencia y sin comisión por venta.</p>
+        </div>
         <div className="lp-plans">
           {PLANS.map((p) => (
-            <article key={p.name} className={`lp-plan lp-reveal ${p.featured ? 'is-featured' : ''}`}>
-              {p.featured && <span className="lp-plan-badge">El más elegido</span>}
+            <article key={p.name}>
               <h3>{p.name}</h3>
-              <p className="lp-plan-blurb">{p.blurb}</p>
-              <p className="lp-plan-price">
-                <span className="lp-plan-cur">$</span>
-                <span className="lp-plan-amt">{p.price}</span>
-                <span className="lp-plan-per">/mes</span>
-              </p>
+              <p>{p.blurb}</p>
+              {p.price !== null && (
+                <p className="lp-price">
+                  ${p.price} <span>al mes</span>
+                </p>
+              )}
               <ul>
                 {p.features.map((f) => (
-                  <li key={f}>
-                    <Check /> {f}
-                  </li>
+                  <li key={f}>{f}</li>
                 ))}
               </ul>
               <a
-                className={`lp-btn lp-btn-lg ${p.featured ? 'lp-btn-primary' : 'lp-btn-glass'}`}
-                href={waLink(`Hola, me interesa el plan ${p.name} de CuadreFly.`)}
+                className="lp-btn lp-btn-dark"
+                href={waLink(
+                  p.price === null ? `Hola, ¿cuánto cuesta el plan ${p.name} de CuadreFly?` : `Hola, me interesa el plan ${p.name} de CuadreFly.`,
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Elegir {p.name}
+                {p.price === null ? 'Preguntar el precio' : `Elegir ${p.name}`}
               </a>
             </article>
           ))}
@@ -444,23 +334,33 @@ function Plans() {
   )
 }
 
-/* --- Preguntas ----------------------------------------------------------- */
+/* --- Cómo empezar y preguntas -------------------------------------------- */
 
-function Faq() {
+function Start() {
   return (
     <section className="lp-section" id="preguntas">
-      <div className="lp-wrap lp-faq-wrap">
-        <SectionHead kicker="Preguntas frecuentes" title="Lo que nos preguntan antes de empezar" />
-        <div className="lp-faq">
-          {FAQS.map(([q, a]) => (
-            <details key={q} className="lp-reveal">
-              <summary>
-                {q}
-                <span className="lp-faq-icon" aria-hidden="true" />
-              </summary>
-              <p>{a}</p>
-            </details>
-          ))}
+      <div className="lp-wrap lp-start">
+        <div>
+          <h2>Cómo empezar</h2>
+          <ol>
+            {STEPS.map(([t, d]) => (
+              <li key={t}>
+                <strong>{t}</strong>
+                <p>{d}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div>
+          <h2>Preguntas frecuentes</h2>
+          <div className="lp-faq">
+            {FAQS.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </div>
     </section>
@@ -510,11 +410,11 @@ function Contact() {
   }
 
   return (
-    <section className="lp-section" id="contacto">
+    <section className="lp-section lp-red" id="contacto">
       <div className="lp-wrap">
-        <div className="lp-contact lp-reveal">
+        <div className="lp-contact">
           <div className="lp-contact-copy">
-            <h2>¿Listo para vender con tu propia tienda?</h2>
+            <h2>Pide tu tienda</h2>
             <p>Déjanos tus datos y te escribimos por WhatsApp en horario laboral, normalmente el mismo día.</p>
             <ul className="lp-contact-points">
               <li>Te mostramos la tienda funcionando con tu menú.</li>
@@ -525,7 +425,7 @@ function Contact() {
             <div className="lp-form lp-form-done" role="status">
               <h3>¡Listo, {form.name.split(' ')[0] || 'gracias'}!</h3>
               <p>Recibimos los datos de {form.business || 'tu negocio'}. Te escribimos pronto al {form.phone}.</p>
-              <button type="button" className="lp-btn lp-btn-white lp-btn-lg" onClick={whatsapp}>
+              <button type="button" className="lp-btn lp-btn-red" onClick={whatsapp}>
                 <WhatsIcon />
                 Escribir ya por WhatsApp
               </button>
@@ -591,7 +491,7 @@ function Contact() {
                   {error}
                 </p>
               )}
-              <button className="lp-btn lp-btn-white lp-btn-lg" type="submit" disabled={state === 'sending'}>
+              <button className="lp-btn lp-btn-red" type="submit" disabled={state === 'sending'}>
                 {state === 'sending' ? 'Enviando…' : 'Quiero que me contacten'}
               </button>
               <button type="button" className="lp-link-btn" onClick={whatsapp}>
@@ -605,57 +505,13 @@ function Contact() {
   )
 }
 
-function Footer() {
-  return (
-    <footer className="lp-footer">
-      <div className="lp-wrap lp-footer-in">
-        <span className="lp-logo">
-          <LogoMark />
-          <span>CuadreFly</span>
-        </span>
-        <nav aria-label="Enlaces del pie">
-          <a href="#planes">Planes</a>
-          <a href="#preguntas">Preguntas</a>
-          <Link to="/panel">Entrar al panel</Link>
-        </nav>
-        <small>© {new Date().getFullYear()} CuadreFly · Hecho en Venezuela</small>
-      </div>
-    </footer>
-  )
-}
-
 /* --- Piezas -------------------------------------------------------------- */
-
-function SectionHead({ kicker, title, text, dark }: { kicker: string; title: string; text?: string; dark?: boolean }) {
-  return (
-    <div className={`lp-head lp-reveal ${dark ? 'is-dark' : ''}`}>
-      <p className="lp-eyebrow">{kicker}</p>
-      <h2>{title}</h2>
-      {text && <p>{text}</p>}
-    </div>
-  )
-}
 
 function LogoMark() {
   return (
-    <svg className="lp-logo-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="lp-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff6b2c" />
-          <stop offset=".52" stopColor="#ff2e63" />
-          <stop offset="1" stopColor="#9b2cf5" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="9" fill="url(#lp-g)" />
-      <path d="M9 17.5l4.5 4.5L23 11" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-function Check() {
-  return (
-    <svg className="lp-check" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M5 10.5l3.2 3.2L15 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className="lp-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" />
+      <path d="M9 17.5l4.5 4.5L23 11" fill="none" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
