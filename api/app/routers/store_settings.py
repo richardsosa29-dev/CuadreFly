@@ -17,6 +17,7 @@ from ..media import Kind, delete_image, save_image
 from ..models import AuditEvent, BusinessHours, DeliveryZone, Order
 from ..orders import format_phone, normalize_phone
 from ..plans import has
+from ..settlement import CommissionKind
 from ..tenancy import MANAGERS, PanelTenant, TenantContext
 
 router = APIRouter(prefix="/api/panel/{slug}/settings", tags=["ajustes"])
@@ -159,6 +160,9 @@ class DeliverySettings(BaseModel):
     whatsapp: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=300)
     delivery_pin_enabled: bool = False
+    # Comisión de la tienda por entrega (settlement.py). Sin enviarla, no cambia.
+    rider_commission_kind: CommissionKind | None = None
+    rider_commission_value: int | None = Field(default=None, ge=0, le=100_00)
     zones: list[ZoneIn] = Field(max_length=30)
     hours: list[HoursIn] = Field(max_length=28)
 
@@ -191,6 +195,8 @@ async def _delivery(ctx: TenantContext, notes: list[str] | None = None) -> Deliv
         whatsapp=format_phone(t.whatsapp) if t.whatsapp else None,
         address=t.address,
         delivery_pin_enabled=t.delivery_pin_enabled,
+        rider_commission_kind=t.rider_commission_kind,  # type: ignore[arg-type]
+        rider_commission_value=t.rider_commission_value,
         zones=[
             ZoneOut(id=z.id, name=z.name, fee_usd_cents=z.fee_usd_cents, eta_minutes=z.eta_minutes, is_active=z.is_active)
             for z in zones
@@ -257,6 +263,11 @@ async def put_delivery(ctx: PanelTenant, data: DeliverySettings) -> DeliveryOut:
     t.schedule_days_ahead = data.schedule_days_ahead
     t.whatsapp = whatsapp
     t.delivery_pin_enabled = data.delivery_pin_enabled
+    if data.rider_commission_kind is not None:
+        rule = (data.rider_commission_kind, data.rider_commission_value or 0)
+        if rule != (t.rider_commission_kind, t.rider_commission_value):
+            _audit(ctx, "store.rider_commission_changed", {"kind": rule[0], "value": rule[1]})
+        t.rider_commission_kind, t.rider_commission_value = rule
     t.address = (data.address or "").strip() or None
 
     # Zonas: se actualizan las que vienen; las que faltan se borran, salvo que tengan pedidos

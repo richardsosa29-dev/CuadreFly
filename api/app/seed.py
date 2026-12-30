@@ -40,6 +40,7 @@ from .models import (
     User,
 )
 from .security import hash_password
+from .settlement import ensure_rider
 
 DEMO_RATE = Decimal("934.30")
 
@@ -350,6 +351,7 @@ async def main() -> None:
         session.add(Membership(user_id=cashier.id, tenant_id=esquina.id, role="cashier"))
         moto = await _user(session, "moto@laesquina.test", "Motorizado La Esquina")
         session.add(Membership(user_id=moto.id, tenant_id=esquina.id, role="rider"))
+        await ensure_rider(session, esquina.id, moto)
 
         today = datetime.now(TZ).date()
         rate = (await session.execute(select(ExchangeRate).where(ExchangeRate.day == today))).scalar_one_or_none()

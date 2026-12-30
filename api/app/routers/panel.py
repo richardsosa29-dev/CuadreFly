@@ -8,9 +8,9 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 
-from .. import events, tracking
+from .. import events, settlement, tracking
 from ..hours import TZ, format_when
-from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product, User
+from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product, RiderProfile
 from ..orders import PAYMENT_LABELS, OrderCreate, create_order, delivery_label, format_phone, map_link, payment_label, quote
 from ..plans import PLAN_FEATURES, PLAN_NAMES, Feature, Plan, require
 from ..rates import rate_str
@@ -172,6 +172,7 @@ async def create_manual_order(ctx: PanelTenant, data: ManualOrderIn) -> PanelOrd
 @router.patch("/orders/{order_id}", response_model=PanelOrder)
 async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -> PanelOrder:
     order = await ctx.get_or_404(Order, order_id, "Ese pedido no existe.")
+    await ctx.session.refresh(order, with_for_update=True)  # el motorizado puede estar cerrándolo a la vez
     if ctx.role == "kitchen" and data.status not in KITCHEN_STATUSES:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "La cocina solo pasa pedidos a «En preparación» y «Listo»."
@@ -182,6 +183,7 @@ async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -
     if data.status == "on_the_way" and order.fulfillment != "delivery":
         raise HTTPException(status.HTTP_409_CONFLICT, "Un pedido de pick-up no sale en camino.")
     tracking.set_status(order, data.status)
+    await settlement.record_delivery(ctx.session, order)
     await ctx.session.commit()
     await tracking.announce(order)
     return (await _orders(ctx, [order]))[0]
@@ -369,9 +371,9 @@ async def summary(ctx: PanelTenant, day: date | None = None) -> CashSummary:
 
 async def _orders(ctx: TenantContext, rows: list[Order]) -> list[PanelOrder]:
     zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
-    ids = {o.rider_user_id for o in rows if o.rider_user_id}
-    names = await ctx.session.execute(select(User.id, User.full_name).where(User.id.in_(ids))) if ids else []
-    riders = {uid: name for uid, name in names}
+    ids = {o.rider_id for o in rows if o.rider_id}
+    names = await ctx.session.execute(ctx.select(RiderProfile).where(RiderProfile.id.in_(ids))) if ids else []
+    riders = {r.id: r.name for r in names.scalars()} if ids else {}
     return [_order(o, zones, riders) for o in rows]
 
 
@@ -394,7 +396,7 @@ def _order(o: Order, zones: dict[uuid.UUID, str], riders: dict[uuid.UUID, str]) 
         payment_label=payment_label(o),
         paid=o.paid_at is not None,
         rider_id=o.rider_user_id,
-        rider_name=riders.get(o.rider_user_id) if o.rider_user_id else None,
+        rider_name=riders.get(o.rider_id) if o.rider_id else None,
         delivery_stage=o.delivery_stage,
         delivery_note=o.delivery_note,
         driver=tracking.driver_position(o),

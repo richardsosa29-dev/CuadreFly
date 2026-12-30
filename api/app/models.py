@@ -10,7 +10,9 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Float,
@@ -24,6 +26,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
@@ -99,6 +102,10 @@ class Tenant(Timestamps, Base):
     slot_minutes: Mapped[int] = mapped_column(SmallInteger, default=30, server_default="30")
     slot_capacity: Mapped[int] = mapped_column(SmallInteger, default=6, server_default="6")
     schedule_days_ahead: Mapped[int] = mapped_column(SmallInteger, default=3, server_default="3")
+
+    # Lo que la tienda retiene al motorizado por entrega: none | percent (centésimas de %) | fixed (céntimos de $)
+    rider_commission_kind: Mapped[str] = mapped_column(String(10), default="none", server_default="none")
+    rider_commission_value: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     next_order_number: Mapped[int] = mapped_column(Integer, default=1)
 
@@ -357,6 +364,7 @@ class Order(TenantScoped, Timestamps, Base):
         # Demanda por hexágono de destino.
         Index("ix_orders_h3_dest", "tenant_id", "h3_dest", "created_at"),
         Index("ix_orders_rider", "rider_user_id", "status"),
+        Index("ix_orders_delivered", "tenant_id", "delivered_at"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -423,6 +431,18 @@ class Order(TenantScoped, Timestamps, Base):
     # Con cuánto paga en efectivo: en $ o en Bs según el método.
     cash_tendered_cents: Mapped[int | None] = mapped_column(Integer)
 
+    # Liquidación (settlement.py). `rider_id` es la ficha de quien entrega, tenga o no cuenta.
+    rider_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("riders.id", ondelete="SET NULL", name="fk_orders_rider_id")
+    )
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Tarifa de la ruta o la zona antes de subsidios y delivery gratis. Lo que pagó el cliente es delivery_fee.
+    rider_gross_fee_usd_cents: Mapped[int | None] = mapped_column(Integer)
+    # Estos dos se fijan al entregar.
+    rider_commission_usd_cents: Mapped[int | None] = mapped_column(Integer)
+    rider_net_earning_usd_cents: Mapped[int | None] = mapped_column(Integer)
+    rider_tip_usd_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
     items: Mapped[list["OrderItem"]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 
 
@@ -459,6 +479,66 @@ class Payment(TenantScoped, Timestamps, Base):
     r4_event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("r4_events.id", ondelete="SET NULL"))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     matched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- Liquidación de motorizados ---------------------------------------------------
+
+
+class RiderProfile(TenantScoped, Timestamps, Base):
+    """Ficha de un motorizado en una tienda: alguien del equipo (`user_id`) o uno frecuente sin cuenta."""
+
+    __tablename__ = "riders"
+    __table_args__ = (UniqueConstraint("tenant_id", "user_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    name: Mapped[str] = mapped_column(String(120))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # JSON cifrado: {cedula, phone, bank_code}. Al panel solo sale enmascarado.
+    payout_data_enc: Mapped[str | None] = mapped_column(Text)
+    payout_data_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    payout_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # None: la comisión de la tienda.
+    commission_kind: Mapped[str | None] = mapped_column(String(10))
+    commission_value: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class RiderLedgerEntry(TenantScoped, Base):
+    """Un asiento del libro de un motorizado. La base impide editarlo o borrarlo (ver la migración)."""
+
+    __tablename__ = "rider_ledger_entries"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "request_id"),
+        CheckConstraint("(cash_currency IS NULL) = (cash_cents = 0)", name="ck_rider_ledger_cash"),
+        Index("ix_rider_ledger_rider", "rider_id", "created_at"),
+        # Una entrega se asienta una sola vez.
+        Index(
+            "uq_rider_ledger_order_kind",
+            "order_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("order_id IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    rider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("riders.id", ondelete="CASCADE"))
+    order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
+    # delivery_earning | tip | cash_collected | cash_handover | cash_kept | adjustment
+    kind: Mapped[str] = mapped_column(String(20))
+    # Efecto en el saldo: + la tienda le debe, - él debe.
+    amount_usd_cents: Mapped[int] = mapped_column(BigInteger)
+    # Efecto en el efectivo que lleva encima, en su moneda (usd | bs) y su valor a la tasa del pedido.
+    cash_currency: Mapped[str | None] = mapped_column(String(3))
+    cash_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    cash_value_usd_cents: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # Solo en los ajustes: rain_bonus | goal_bonus | fuel_advance | other
+    category: Mapped[str | None] = mapped_column(String(20))
+    reason: Mapped[str | None] = mapped_column(String(300))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Lo genera el navegador: un doble clic o un reintento no asienta dos veces.
+    request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 # --- R4 -------------------------------------------------------------------------

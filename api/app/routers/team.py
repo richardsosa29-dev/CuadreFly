@@ -24,6 +24,7 @@ from sqlalchemy.orm import joinedload
 from ..models import AuditEvent, Membership, Order, User
 from ..plans import has
 from ..security import revoke_user_sessions, set_temp_password, temp_password
+from ..settlement import ensure_rider
 from ..tenancy import MANAGERS, RIDER, PanelTenant, TenantContext
 from ..tracking import RIDER_OPEN
 from .rider import NEEDS_PLAN
@@ -112,7 +113,7 @@ async def _release_orders(ctx: TenantContext, user_id: uuid.UUID) -> None:
     await ctx.session.execute(
         update(Order)
         .where(Order.tenant_id == ctx.tenant_id, Order.rider_user_id == user_id, Order.status.in_(RIDER_OPEN))
-        .values(rider_user_id=None, driver_lat=None, driver_lng=None, driver_heading=None, driver_updated_at=None)
+        .values(rider_user_id=None, rider_id=None, driver_lat=None, driver_lng=None, driver_heading=None, driver_updated_at=None)
     )
 
 
@@ -215,6 +216,8 @@ async def add_member(ctx: PanelTenant, data: MemberIn, response: Response) -> Me
         await ctx.session.flush()
 
     m = ctx.add(Membership(user_id=user.id, role=data.role))
+    if data.role == RIDER:
+        await ensure_rider(ctx.session, ctx.tenant_id, user)
     _audit(ctx, "team.added", {"email": user.email, "role": data.role, "new_user": password is not None})
     try:
         await ctx.session.commit()
@@ -241,6 +244,8 @@ async def change_role(ctx: PanelTenant, member_id: uuid.UUID, data: RolePatch) -
         _check_plan(ctx, data.role)
         if m.role == RIDER:
             await _release_orders(ctx, m.user_id)
+        if data.role == RIDER:
+            await ensure_rider(ctx.session, ctx.tenant_id, m.user)
         _audit(ctx, "team.role_changed", {"email": m.user.email, "from": m.role, "to": data.role})
         m.role = data.role
         await ctx.session.commit()

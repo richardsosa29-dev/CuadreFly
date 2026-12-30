@@ -19,11 +19,11 @@ from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import tracking
+from .. import settlement, tracking
 from ..config import settings
 from ..db import get_session
 from ..hours import format_when
-from ..models import AuditEvent, DeliveryZone, Membership, Order, Tenant, User
+from ..models import AuditEvent, DeliveryZone, Membership, Order, RiderProfile, Tenant, User
 from ..money import usd_to_bs_cents
 from ..orders import CASH_METHODS, PAYMENT_LABELS, format_phone, map_link
 from ..plans import require
@@ -321,6 +321,7 @@ async def set_stage(order_id: uuid.UUID, data: StageIn, who: CurrentRider, sessi
         order.delivery_note = (data.note or "").strip() or None
     if data.status in ("on_the_way", "delivered"):
         tracking.set_status(order, data.status)
+        await settlement.record_delivery(session, order)
     else:
         order.delivery_stage = data.status
     session.add(
@@ -346,7 +347,10 @@ class RiderOption(BaseModel):
 
 
 class AssignIn(BaseModel):
-    user_id: uuid.UUID | None
+    """Alguien del equipo (`user_id`), una ficha sin cuenta (`rider_id`) o nadie."""
+
+    user_id: uuid.UUID | None = None
+    rider_id: uuid.UUID | None = None
 
 
 class RiderLink(BaseModel):
@@ -360,6 +364,7 @@ async def _dispatchable(ctx: TenantContext, order_id: uuid.UUID) -> Order:
     ctx.require_role(CASHIERS, "El motorizado lo asignan el dueño, el gerente o la caja.")
     require(ctx.tenant, "gps", NEEDS_PLAN)
     order = await ctx.get_or_404(Order, order_id, "Ese pedido no existe.")
+    await ctx.session.refresh(order, with_for_update=True)  # que no lo entreguen mientras cambia de manos
     if order.fulfillment != "delivery" or order.status not in tracking.RIDER_OPEN:
         raise HTTPException(status.HTTP_409_CONFLICT, "Este pedido no tiene un delivery abierto.")
     return order
@@ -389,21 +394,31 @@ async def riders(ctx: PanelTenant) -> list[RiderOption]:
 @router.post("/api/panel/{slug}/orders/{order_id}/rider", status_code=status.HTTP_204_NO_CONTENT)
 async def assign(ctx: PanelTenant, order_id: uuid.UUID, data: AssignIn) -> None:
     order = await _dispatchable(ctx, order_id)
-    if data.user_id is not None:
+    user_id, profile = data.user_id, None
+    if data.rider_id is not None:
+        profile = await ctx.get_or_404(RiderProfile, data.rider_id, "Ese motorizado no existe.")
+        if not profile.is_active:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Ese motorizado está desactivado.")
+        user_id = profile.user_id
+    if user_id is not None:
         member = await ctx.session.execute(
-            select(Membership.id).where(
-                Membership.tenant_id == ctx.tenant_id, Membership.user_id == data.user_id, Membership.role == RIDER
-            )
+            select(User)
+            .join(Membership, Membership.user_id == User.id)
+            .where(Membership.tenant_id == ctx.tenant_id, Membership.user_id == user_id, Membership.role == RIDER)
         )
-        if member.first() is None:
+        user = member.unique().scalar_one_or_none()
+        if user is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa persona no es motorizado de esta tienda.")
-    if data.user_id == order.rider_user_id:
+        profile = await settlement.ensure_rider(ctx.session, ctx.tenant_id, user)
+    rider_id = profile.id if profile else None
+    if user_id == order.rider_user_id and rider_id == order.rider_id:
         return
-    order.rider_user_id = data.user_id
+    order.rider_user_id = user_id
+    order.rider_id = rider_id
     # Cambió de manos: los enlaces enviados antes dejan de servir y su última posición ya no vale.
     order.driver_lat = order.driver_lng = order.driver_heading = order.driver_updated_at = None
     await tracking.drop_links(ctx.session, order)
-    _audit(ctx, order, "order.rider_assigned", rider=str(data.user_id) if data.user_id else None)
+    _audit(ctx, order, "order.rider_assigned", rider=str(rider_id) if rider_id else None)
     await ctx.session.commit()
     await tracking.announce(order)
 

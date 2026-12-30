@@ -90,6 +90,8 @@ def set_status(order: Order, status: str) -> None:
     if status in CLOSED:
         order.delivery_stage = "delivered" if status == "delivered" and order.fulfillment == "delivery" else None
         order.driver_lat = order.driver_lng = order.driver_heading = order.driver_updated_at = None
+    if status == "delivered":
+        order.delivered_at = datetime.now(UTC)
 
 
 async def announce(order: Order) -> None:

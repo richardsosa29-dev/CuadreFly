@@ -158,6 +158,7 @@ class Quote:
     coupon_code: str | None = None
     coupon_free_delivery: bool = False
     delivery_fee_usd_cents: int = 0
+    rider_gross_fee_usd_cents: int | None = None  # la carrera sin promociones
     zone: DeliveryZone | None = None
     delivery: DeliveryQuote | None = None
     total_usd_cents: int = 0
@@ -269,6 +270,7 @@ async def quote(ctx: TenantContext, draft: OrderDraft, now: datetime | None = No
                 q.problems.append(Problem("zone_invalid", "Aún no llegamos a esa zona. Puedes cambiar a pick-up."))
             else:
                 q.zone = zone
+                q.rider_gross_fee_usd_cents = zone.fee_usd_cents
                 q.delivery_fee_usd_cents = _charged_fee(t, q, zone.fee_usd_cents)
     elif not t.pickup_enabled:
         q.problems.append(Problem("fulfillment_unavailable", "Esta tienda solo hace delivery."))
@@ -322,6 +324,7 @@ async def _quote_by_route(ctx: TenantContext, cfg: DeliveryPricing, draft: Order
         q.problems.append(Problem("out_of_coverage", d.problem or delivery_pricing.NO_COVERAGE))
         return
     q.delivery = d
+    q.rider_gross_fee_usd_cents = d.breakdown.gross_usd_cents
     q.delivery_fee_usd_cents = _charged_fee(ctx.tenant, q, d.breakdown.fee_usd_cents)
 
 
@@ -408,6 +411,7 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
         subtotal_usd_cents=q.subtotal_usd_cents,
         discount_usd_cents=q.discount_usd_cents,
         delivery_fee_usd_cents=q.delivery_fee_usd_cents,
+        rider_gross_fee_usd_cents=q.rider_gross_fee_usd_cents,
         total_usd_cents=q.total_usd_cents,
         total_bs_cents=q.total_bs_cents,
         rate=q.rate,

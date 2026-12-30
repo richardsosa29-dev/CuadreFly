@@ -131,6 +131,14 @@ class Breakdown:
     subsidy_usd_cents: int = 0
     minimum_usd_cents: int = 0  # lo que se suma para llegar a la tarifa mínima
 
+    @property
+    def gross_usd_cents(self) -> int:
+        """Lo que vale la carrera sin el subsidio de la tienda: de aquí sale la ganancia del motorizado."""
+        raised = (
+            self.base_usd_cents + self.distance_usd_cents + self.time_usd_cents + self.zone_usd_cents + self.dynamic_usd_cents
+        )
+        return max(raised, self.fee_usd_cents)
+
 
 @dataclass
 class DeliveryQuote:

@@ -19,6 +19,7 @@ from .routers import (
     pwa,
     r4_webhooks,
     rider,
+    settlements,
     store_settings,
     team,
 )
@@ -46,6 +47,7 @@ app.include_router(r4_webhooks.router)
 app.include_router(store_settings.router)
 app.include_router(delivery_map.router)
 app.include_router(rider.router)
+app.include_router(settlements.router)
 app.include_router(domains.router)
 app.include_router(team.router)
 app.include_router(contact.router)
