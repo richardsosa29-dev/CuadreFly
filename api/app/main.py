@@ -15,6 +15,7 @@ from .routers import (
     live,
     menu_import,
     panel,
+    payouts,
     public,
     pwa,
     r4_webhooks,
@@ -48,6 +49,7 @@ app.include_router(store_settings.router)
 app.include_router(delivery_map.router)
 app.include_router(rider.router)
 app.include_router(settlements.router)
+app.include_router(payouts.router)
 app.include_router(domains.router)
 app.include_router(team.router)
 app.include_router(contact.router)
@@ -57,6 +59,7 @@ app.mount(URL_PREFIX, StaticFiles(directory=media_root()), name="media")
 # config.py impide arrancar fuera de APP_ENV=development con R4_MODE=simulator.
 if settings.is_dev and settings.r4_mode == "simulator":
     app.include_router(dev_sim.router)
+    app.include_router(dev_sim.payouts_router)
     app.include_router(dev_sim.delivery_router)
 
 

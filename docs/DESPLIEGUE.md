@@ -265,6 +265,31 @@ por otro con el mismo esquema (OpenMapTiles); hay que volver a compilar la web. 
 La ubicación del teléfono solo funciona con **https**. El proveedor de rutas recibe dos puntos del mapa, nunca nombres
 ni teléfonos. La posición de la moto se borra al entregar o cancelar.
 
+## 13. Pagos a motorizados por R4
+
+**Mueven dinero real y salen apagados** (`R4_PAYOUTS_ENABLED=false`). Mientras tanto la tienda paga por fuera y el dueño lo
+registra como «pago manual». Con el simulador funcionan completos, en la pantalla `/banco`.
+
+Antes de encenderlos, confirma con el manual técnico de R4 (todo está en `api/app/r4/adapter.py`):
+
+| Qué | Hoy en el código | Qué confirmar |
+|---|---|---|
+| Envío | `R4_DISBURSEMENT_PATH` vacío | Si se paga con `/MBvuelto` o `/CreditoInmediato`, y si permite pagar a terceros |
+| Consulta | `R4_PAYOUT_STATUS_PATH` vacío | Si es `/ConsultarOperaciones` y con qué identificador |
+| Campos | `Id`, `CuentaOrigen`, `Cedula`, `Telefono`, `Banco`, `Monto`, `Concepto` | Nombres y formatos reales |
+| Firma | HMAC-SHA256 del cuerpo en `Authorization` | Qué texto se firma y en qué cabecera va |
+| Repetidos | Se manda una clave única en `Id` | Si R4 la respeta y rechaza un segundo envío |
+| Códigos | `ACCP`/`00` pagado; `51`, `AM04`, `56`, `BE01` rechazado; el resto, en espera | La lista completa y el código de «devuelto» |
+| Aviso | `/SIMF` con `Id`, `Codigo`, `Referencia`, `Monto` | Los campos reales del aviso |
+
+Después:
+1. Carga la cuenta de origen de cada tienda, cifrada, en `r4_credentials.payout_origin_account_enc`. Es de la tienda, no de
+   CuadreFly; sin ella esa tienda no puede pagar. Todavía no hay una pantalla para cargarla.
+2. Pide a R4 que registre la IP fija del servidor: también las llamadas salientes la necesitan.
+3. Pon las direcciones, revisa los topes (`R4_PAYOUT_MAX_USD`, `R4_PAYOUTS_MAX_USD_PER_DAY`), enciende y haz un pago de $1.
+
+Si R4 no contesta, el pago queda **en espera** y no se reenvía. A los 15 minutos el dueño puede mirar su banco y cerrarlo a mano.
+
 ## Pendiente antes de abrir a clientes
 
 - Cuando R4 dé acceso, cambiar la fuente de la tasa de DolarApi a su `/MBbcv` (solo `api/app/bcv.py`).

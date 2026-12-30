@@ -511,6 +511,14 @@ class RiderLedgerEntry(TenantScoped, Base):
         UniqueConstraint("tenant_id", "request_id"),
         CheckConstraint("(cash_currency IS NULL) = (cash_cents = 0)", name="ck_rider_ledger_cash"),
         Index("ix_rider_ledger_rider", "rider_id", "created_at"),
+        # Un pago se descuenta una vez y, si falla, se devuelve una vez.
+        Index(
+            "uq_rider_ledger_payout_kind",
+            "payout_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("kind IN ('payout', 'payout_reversal')"),
+        ),
         # Una entrega se asienta una sola vez.
         Index(
             "uq_rider_ledger_order_kind",
@@ -524,7 +532,11 @@ class RiderLedgerEntry(TenantScoped, Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     rider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("riders.id", ondelete="CASCADE"))
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"))
-    # delivery_earning | tip | cash_collected | cash_handover | cash_kept | adjustment
+    payout_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("rider_payouts.id", ondelete="CASCADE", name="fk_rider_ledger_payout_id")
+    )
+    # delivery_earning | tip | cash_collected | cash_handover | cash_kept | cash_returned | adjustment
+    # payout | payout_reversal
     kind: Mapped[str] = mapped_column(String(20))
     # Efecto en el saldo: + la tienda le debe, - él debe.
     amount_usd_cents: Mapped[int] = mapped_column(BigInteger)
@@ -539,6 +551,67 @@ class RiderLedgerEntry(TenantScoped, Base):
     # Lo genera el navegador: un doble clic o un reintento no asienta dos veces.
     request_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RiderPayoutBatch(TenantScoped, Timestamps, Base):
+    """Pagos autorizados juntos, a una misma tasa (r4/payouts.py)."""
+
+    __tablename__ = "rider_payout_batches"
+    __table_args__ = (UniqueConstraint("tenant_id", "request_id"),)
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    # draft | approved | processing | paid | failed | reversed | partial (sus pagos terminaron distinto)
+    status: Mapped[str] = mapped_column(String(12), default="draft")
+    exchange_rate_bcv: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
+    rate_day: Mapped[date | None] = mapped_column(Date)
+    request_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RiderPayout(TenantScoped, Timestamps, Base):
+    __tablename__ = "rider_payouts"
+    __table_args__ = (
+        UniqueConstraint("batch_id", "rider_id"),
+        CheckConstraint("amount_usd_cents > 0", name="ck_rider_payouts_positive"),
+        Index("ix_rider_payouts_rider", "rider_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    batch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rider_payout_batches.id", ondelete="CASCADE"))
+    rider_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("riders.id", ondelete="CASCADE"))
+    # draft | approved | processing | paid | failed | reversed
+    status: Mapped[str] = mapped_column(String(12), default="draft")
+    amount_usd_cents: Mapped[int] = mapped_column(BigInteger)
+    amount_ves_cents: Mapped[int | None] = mapped_column(BigInteger)
+    # Copia de los datos a los que se paga: cambiar la ficha después no toca este pago.
+    destination_enc: Mapped[str] = mapped_column(Text)
+    # Sale de los asientos que cubre, así que el mismo dinero da siempre la misma clave.
+    idempotency_key: Mapped[str | None] = mapped_column(String(40), unique=True)
+    r4_operation_id: Mapped[str | None] = mapped_column(String(60))
+    r4_reference: Mapped[str | None] = mapped_column(String(40))
+    bank_response_code: Mapped[str | None] = mapped_column(String(20))
+    bank_message: Mapped[str | None] = mapped_column(String(300))
+    raw_response: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # sin datos personales
+    review_note: Mapped[str | None] = mapped_column(String(300))  # algo que debe mirar una persona
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RiderPayoutEntry(TenantScoped, Base):
+    """Qué asientos cubre un pago. Un asiento no puede estar en dos pagos vivos."""
+
+    __tablename__ = "rider_payout_entries"
+    __table_args__ = (
+        Index("ix_rider_payout_entries_payout", "payout_id"),
+        Index("uq_rider_payout_entries_live", "entry_id", unique=True, postgresql_where=text("released_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    payout_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rider_payouts.id", ondelete="CASCADE"))
+    entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rider_ledger_entries.id", ondelete="CASCADE"))
+    released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # --- R4 -------------------------------------------------------------------------
@@ -577,4 +650,6 @@ class R4Credentials(TenantScoped, Timestamps, Base):
     uuid_token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     commerce_phone: Mapped[str] = mapped_column(String(20))
     commerce_rif: Mapped[str | None] = mapped_column(String(20))
+    # Cuenta desde la que esta tienda paga a sus motorizados. Sin ella no puede pagar por R4.
+    payout_origin_account_enc: Mapped[str | None] = mapped_column(Text)
     last_event_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

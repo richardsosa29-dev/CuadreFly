@@ -21,7 +21,8 @@ from ..crypto import token_hash
 from ..db import SessionLocal
 from ..hours import TZ
 from ..models import Order, Payment, R4Credentials, R4Event
-from .adapter import PayloadError, parse_consulta, parse_notifica
+from .adapter import PayloadError, parse_consulta, parse_notifica, sanitize
+from .payouts import process_notice
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +45,10 @@ async def store_event(
     """Guarda el aviso. Devuelve None si ya se había recibido (reintento de R4)."""
     if kind == "notifica":
         key = f"notifica:{tenant_id}:{payload.get('Referencia')}"
+    elif kind == "simf" and payload.get("Id"):
+        # Una operación puede avisar más de una vez (en espera, pagada, devuelta): se distingue por el código.
+        payload = sanitize(payload)
+        key = f"simf:{tenant_id}:{payload['Id'][:50]}:{payload.get('Codigo', '')[:20]}"
     else:
         key = f"{kind}:{tenant_id}:{payload.get('IdCliente')}:{payload.get('Monto')}:{datetime.now(TZ):%Y%m%d%H%M%S%f}"
     event = R4Event(
@@ -78,6 +83,8 @@ async def process_event(event_id: uuid.UUID) -> None:
         try:
             if event.kind == "notifica":
                 await _process_notifica(session, event)
+            elif event.kind == "simf":
+                await process_notice(session, event)
             event.processed_at = datetime.now(TZ)
             await session.commit()
         except PayloadError as e:

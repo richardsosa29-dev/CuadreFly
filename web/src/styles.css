@@ -1382,6 +1382,60 @@ main + .bottom-action {
   gap: 14px;
 }
 
+/* Banco simulado (solo demo): dos tarjetas, la del cliente y la de los pagos a motorizados. */
+.login:has(.login-card + .login-card) {
+  gap: 16px;
+}
+
+.login-card h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.bank-modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.bank-modes legend {
+  padding: 0 0 4px;
+  font-size: 0.875rem;
+}
+
+.login-card .bank-modes label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.login-card .bank-modes input {
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.bank-payouts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bank-payouts li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.bank-payouts li > div {
+  display: flex;
+  gap: 8px;
+}
+
 .login-card h1 {
   font-size: 1.5rem;
   font-weight: 800;

@@ -43,7 +43,7 @@ async def ingest(
         # Sin un código de comercio válido no se guarda nada: así nadie puede llenar la base con avisos falsos.
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Comercio no reconocido")
     event = await store_event(session, kind, payload, tenant_id)
-    if event is not None and kind == "notifica":
+    if event is not None and kind in ("notifica", "simf"):
         background.add_task(process_event, event.id)
     # Siempre «true»: no se rechazan pagos que el comercio recibe por otras vías.
     return {"status": True}
@@ -83,7 +83,7 @@ async def r4_simf(
     session: AsyncSession = Depends(get_session),
     authorization: str | None = Header(default=None),
 ) -> dict[str, bool]:
-    """Resultado de débitos y créditos en espera (AC00). Se guarda; se procesa cuando entre el débito inmediato."""
+    """Resultado de operaciones en espera (AC00). Hoy cierra los pagos a motorizados (r4/payouts.py)."""
     _check_ip(request)
     _check_size(request)
     return await ingest(session, "simf", payload, authorization, background)

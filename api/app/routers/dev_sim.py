@@ -9,7 +9,7 @@ import math
 import random
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -21,8 +21,9 @@ from ..config import settings
 from ..crypto import decrypt
 from ..db import SessionLocal, get_session
 from ..hours import TZ
-from ..models import Order, R4Credentials, Tenant
+from ..models import Order, R4Credentials, RiderPayout, Tenant
 from ..orders import normalize_cedula, normalize_phone
+from ..r4 import simulator
 from ..r4.adapter import cents_to_r4
 from .r4_webhooks import ingest
 
@@ -102,6 +103,90 @@ async def simulate_pago_movil(
         notifica["IdCliente"] = cedula
     await ingest(session, "notifica", notifica, token, background)
     return SimulatedResult(reference=reference, amount=amount)
+
+
+# --- Pagos a motorizados: qué contesta el banco --------------------------------------------
+
+payouts_router = APIRouter(prefix="/api/dev/r4/payouts", tags=["simulador R4"], dependencies=[Depends(_require_simulator)])
+
+ANSWERS = {"paid": "ACCP", "rejected": "BE01", "returned": "RETURNED"}
+
+
+class BankMode(BaseModel):
+    slug: str = Field(max_length=63)
+    mode: simulator.Mode
+
+
+class SimulatedPayout(BaseModel):
+    """Sin nombres ni datos del motorizado: esta pantalla no pide sesión."""
+
+    id: uuid.UUID
+    status: str
+    amount_ves_cents: int
+    reference: str | None
+
+
+class BankOut(BaseModel):
+    mode: str
+    payouts: list[SimulatedPayout]
+
+
+async def _connected(session: AsyncSession, slug: str) -> tuple[Tenant, R4Credentials]:
+    row = (
+        await session.execute(
+            select(Tenant, R4Credentials).join(R4Credentials, R4Credentials.tenant_id == Tenant.id).where(Tenant.slug == slug)
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Esa tienda no tiene R4 conectado.")
+    return row[0], row[1]
+
+
+@payouts_router.get("", response_model=BankOut)
+async def simulated_payouts(slug: str, session: Annotated[AsyncSession, Depends(get_session)]) -> BankOut:
+    tenant, _ = await _connected(session, slug)
+    rows = await session.execute(
+        select(RiderPayout)
+        .where(RiderPayout.tenant_id == tenant.id, RiderPayout.sent_at.is_not(None))
+        .order_by(RiderPayout.sent_at.desc())
+        .limit(10)
+    )
+    return BankOut(
+        mode=await simulator.get_mode(tenant.id),
+        payouts=[
+            SimulatedPayout(id=p.id, status=p.status, amount_ves_cents=p.amount_ves_cents or 0, reference=p.r4_reference)
+            for p in rows.scalars()
+        ],
+    )
+
+
+@payouts_router.post("/mode", status_code=status.HTTP_204_NO_CONTENT)
+async def bank_mode(data: BankMode, session: Annotated[AsyncSession, Depends(get_session)]) -> None:
+    tenant, _ = await _connected(session, data.slug)
+    await simulator.set_mode(tenant.id, data.mode)
+
+
+class BankAnswer(BaseModel):
+    slug: str = Field(max_length=63)
+    outcome: Literal["paid", "rejected", "returned"]
+
+
+@payouts_router.post("/{payout_id}/answer", status_code=status.HTTP_204_NO_CONTENT)
+async def bank_answer(
+    payout_id: uuid.UUID,
+    data: BankAnswer,
+    background: BackgroundTasks,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> None:
+    """El banco decide después: manda el aviso /SIMF por la misma ruta que usaría R4."""
+    tenant, cred = await _connected(session, data.slug)
+    p = await session.get(RiderPayout, payout_id)
+    if p is None or p.tenant_id != tenant.id or p.idempotency_key is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ese pago no existe.")
+    notice = await simulator.answer(p.idempotency_key, ANSWERS[data.outcome])
+    if notice is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "El banco simulado ya no recuerda ese pago.")
+    await ingest(session, "simf", notice, decrypt(cred.uuid_token_enc), background)
 
 
 # --- Motorizado simulado ---------------------------------------------------------------

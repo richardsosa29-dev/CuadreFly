@@ -33,6 +33,16 @@ class Settings(BaseSettings):
     # Minutos de gracia después de vencer la tasa para aceptar un pago con el monto anterior.
     r4_match_grace_minutes: int = 5
 
+    # Pagos salientes a motorizados (r4/payouts.py). Fuera del simulador están apagados hasta encenderlos a
+    # propósito, y necesitan las tres direcciones, que salen del manual de R4.
+    r4_payouts_enabled: bool = False
+    r4_base_url: str = ""
+    r4_disbursement_path: str = ""
+    r4_payout_status_path: str = ""
+    # Topes por tienda, en dólares enteros: por motorizado en un pago y por día.
+    r4_payout_max_usd: int = 200
+    r4_payouts_max_usd_per_day: int = 500
+
     # Llave Fernet para cifrar credenciales en reposo. La de por defecto es solo para desarrollo local.
     credentials_key: str = _DEV_CREDENTIALS_KEY
 
@@ -95,6 +105,10 @@ class Settings(BaseSettings):
         return self.app_env == "development"
 
     @property
+    def r4_payouts_on(self) -> bool:
+        return self.r4_mode == "simulator" or self.r4_payouts_enabled
+
+    @property
     def login_code_active(self) -> bool:
         return self.login_code == "on" and bool(self.smtp_host)
 
@@ -110,6 +124,10 @@ class Settings(BaseSettings):
         problems = []
         if self.r4_mode == "simulator":
             problems.append("R4_MODE=simulator (cualquiera podría marcar pedidos como pagados)")
+        if self.r4_payouts_enabled and not (
+            self.r4_base_url.startswith("https://") and self.r4_disbursement_path and self.r4_payout_status_path
+        ):
+            problems.append("R4_PAYOUTS_ENABLED sin R4_BASE_URL (https), R4_DISBURSEMENT_PATH y R4_PAYOUT_STATUS_PATH")
         if self.jwt_secret == _DEV_JWT_SECRET or len(self.jwt_secret) < 32:
             problems.append("JWT_SECRET de ejemplo o con menos de 32 caracteres")
         if self.credentials_key == _DEV_CREDENTIALS_KEY:
