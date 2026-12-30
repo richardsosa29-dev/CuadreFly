@@ -132,9 +132,9 @@ export default function CreateTenantForm({ onCreated, onCancel }: { onCreated: (
           <label className="field">
             Plan
             <select value={form.plan} onChange={(e) => set('plan', e.target.value as TenantCreate['plan'])}>
-              <option value="esencial">Esencial</option>
-              <option value="pro">Pro</option>
-              <option value="completo">Completo</option>
+              <option value="esencial">Arranque</option>
+              <option value="pro">Crece</option>
+              <option value="completo">Cadena</option>
             </select>
           </label>
         </div>

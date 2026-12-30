@@ -82,7 +82,7 @@ Hazlas en este orden: el cliente genera los pedidos que luego atienden la cocina
 3. Abre y cierra las preguntas frecuentes. Pulsa el botón de contacto: abre WhatsApp.
 4. Repite en vista de teléfono (F12 → Ctrl+Shift+M): nada se sale de la pantalla.
 
-Mientras un plan no tenga precio (`PLANS` en `web/src/landing/Landing.tsx`), su botón dice «Preguntar el precio». Las imágenes son capturas de la aplicación: si cambia una pantalla que sale ahí, hay que capturarla de nuevo.
+Los precios de los planes ($15, $35 y $90 al mes) se cambian en `PLANS`, en `web/src/landing/Landing.tsx`; con `null`, el botón dice «Preguntar el precio». Las imágenes son capturas de la aplicación: si cambia una pantalla que sale ahí, hay que capturarla de nuevo.
 
 ### 5.2 Cliente: comprar en La Esquina (con Pago Móvil)
 

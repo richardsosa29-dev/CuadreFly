@@ -4,8 +4,8 @@ test('la página de venta carga y muestra los planes', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('h1')).toBeVisible()
   await expect(page.locator('#planes article')).toHaveCount(3)
-  // Un plan sin precio invita a preguntarlo; nunca muestra un marcador.
-  await expect(page.locator('#planes')).not.toContainText('XX')
+  // Cada plan enseña su precio o invita a preguntarlo; nunca un marcador.
+  for (const plan of await page.locator('#planes article').all()) await expect(plan).toContainText(/\$\d+ al mes|Preguntar el precio/)
 })
 
 test('la página de venta enseña cada plantilla y abre su tienda', async ({ page }) => {

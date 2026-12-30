@@ -72,7 +72,6 @@ export default function Home({ slug, firstName }: { slug: string; firstName: str
   return (
     <div className="home">
       <section className="home-hero">
-        <div className="home-hero-glow" aria-hidden="true" />
         <div className="home-hero-text">
           <p className="eyebrow">
             <IconSparkle size={16} /> {greeting()}, {firstName}
@@ -203,20 +202,13 @@ function Ring({ value }: { value: number }) {
   const c = 2 * Math.PI * r
   return (
     <svg className="ring" width="56" height="56" viewBox="0 0 56 56" role="img" aria-label={`${Math.round(value * 100)} % listo`}>
-      <defs>
-        <linearGradient id="ring-grad" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0" stopColor="#ff6b2c" />
-          <stop offset="0.5" stopColor="#ff2e63" />
-          <stop offset="1" stopColor="#9b2cf5" />
-        </linearGradient>
-      </defs>
       <circle cx="28" cy="28" r={r} fill="none" stroke="var(--line)" strokeWidth="6" />
       <circle
         cx="28"
         cy="28"
         r={r}
         fill="none"
-        stroke="url(#ring-grad)"
+        stroke="var(--accent)"
         strokeWidth="6"
         strokeLinecap="round"
         strokeDasharray={c}

@@ -171,15 +171,8 @@ export function BrandMark() {
   return (
     <span className="brand-mark" aria-hidden="true">
       <svg viewBox="0 0 32 32" width="32" height="32">
-        <defs>
-          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#ff6b2c" />
-            <stop offset="0.55" stopColor="#ff2e63" />
-            <stop offset="1" stopColor="#9b2cf5" />
-          </linearGradient>
-        </defs>
-        <rect width="32" height="32" rx="9" fill="url(#bm)" />
-        <path d="M9 17.5c3-1 5.5-3.6 7-8 1.5 4.4 4 7 7 8-3 .6-5.4 2.4-7 5.5-1.6-3.1-4-4.9-7-5.5Z" fill="#fff" />
+        <rect width="32" height="32" rx="7" fill="#d1310f" />
+        <path d="M9 17.5l4.5 4.5L23 11" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>
   )
@@ -214,14 +207,12 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   return (
     <main className="login">
       <section className="login-art" aria-hidden="true">
-        <div className="login-orb one" />
-        <div className="login-orb two" />
         <div className="login-art-text">
           <p className="login-kicker">Hecho para restaurantes en Venezuela</p>
           <h2>
             Tu tienda online,
             <br />
-            <span className="grad-text">cuadrada sola.</span>
+            cuadrada sola.
           </h2>
           <ul>
             <li>Pedidos por delivery y pick-up en tiempo real</li>
@@ -344,7 +335,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
   // El superadmin entra a cualquier tienda como soporte; el resto, con el puesto que tiene en ella.
   const role: Role = me.is_superadmin ? 'superadmin' : ((store?.role as Role | undefined) ?? 'kitchen')
   const manager = isManager(role)
-  const brand = store?.brand_color ?? '#ff2e63'
+  const brand = store?.brand_color ?? '#d1310f'
   const base = `/panel/${slug}`
   const section = location.pathname.slice(base.length).split('/').filter(Boolean)[0] ?? ''
 

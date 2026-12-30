@@ -44,7 +44,7 @@ const SHOTS: Record<TemplateId, { store: string; tel: string; pc: string }> = {
 
 type Plan = {
   name: string
-  price: number | null // USD al mes; null = todavía sin publicar
+  price: number | null // USD al mes; null = sin publicar, invita a preguntarlo
   blurb: string
   features: string[]
 }
@@ -52,21 +52,21 @@ type Plan = {
 const PLANS: Plan[] = [
   {
     name: 'Arranque',
-    price: null,
+    price: 15,
     blurb: 'Tu tienda, con los pedidos por WhatsApp.',
     features: ['Las cuatro plantillas, con tu logo y color', 'Menú con fotos y precios en $ y Bs', 'Pedidos en el panel y en WhatsApp', 'Se instala en el teléfono del cliente'],
   },
   {
     name: 'Crece',
-    price: null,
+    price: 35,
     blurb: 'Tu tienda, con el Pago Móvil confirmado.',
     features: ['Todo lo de Arranque', 'Pago Móvil verificado con R4', 'Caja del día por método de pago', 'Delivery por zonas'],
   },
   {
     name: 'Cadena',
-    price: null,
+    price: 90,
     blurb: 'Varias sucursales en una sola cuenta.',
-    features: ['Todo lo de Crece', 'Una tienda por sucursal', 'Usuarios de caja y cocina en cada una', 'Te acompañamos en la puesta en marcha'],
+    features: ['Todo lo de Crece', 'Hasta 5 sucursales, cada una con su tienda', 'Usuarios de caja y cocina en cada una', 'Te acompañamos en la puesta en marcha'],
   },
 ]
 

@@ -15,7 +15,7 @@ const STATUS_LABELS: Record<TenantStatus, string> = {
   onboarding: 'En alta',
 }
 const EDITABLE: TenantStatus[] = ['trial', 'active', 'suspended']
-const PLAN_LABELS: Record<TenantRow['plan'], string> = { esencial: 'Esencial', pro: 'Pro', completo: 'Completo' }
+const PLAN_LABELS: Record<TenantRow['plan'], string> = { esencial: 'Arranque', pro: 'Crece', completo: 'Cadena' }
 
 /** Superadmin: todas las tiendas, su estado y el alta de tiendas nuevas. */
 export default function AdminTenants({ me, onLogout }: { me: Me; onLogout: () => void }) {
