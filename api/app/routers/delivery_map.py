@@ -1,29 +1,24 @@
-"""Delivery por GPS: ajustes en el panel, enlace del motorizado y su posición."""
+"""Delivery por GPS: ajustes en el panel."""
 
 import math
-import uuid
 from dataclasses import asdict
 from datetime import datetime, time, timedelta
 from typing import Annotated, Literal
 
 import h3
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import delivery_pricing, tracking
-from ..config import settings
-from ..db import get_session
+from .. import delivery_pricing
 from ..delivery_pricing import H3_RES, Point, ZoneCollection
 from ..hours import TZ
-from ..models import AuditEvent, DeliveryPricing, Order, Tenant
+from ..models import AuditEvent, DeliveryPricing, Order
 from ..money import usd_to_bs_cents
-from ..orders import format_phone, map_link
 from ..plans import require
 from ..ratelimit import count
 from ..rates import current_rate
-from ..tenancy import CASHIERS, MANAGERS, PanelTenant, TenantContext
+from ..tenancy import MANAGERS, PanelTenant, TenantContext
 
 router = APIRouter(tags=["delivery por GPS"])
 
@@ -198,93 +193,3 @@ async def demand(
         _hexagon(cell, total=counts.get(cell, (0, 0))[0], active=counts.get(cell, (0, 0))[1]) for cell in sorted(cells)
     ]
     return {"type": "FeatureCollection", "features": features}
-
-
-# --- Motorizado -----------------------------------------------------------------------
-
-
-class DriverLink(BaseModel):
-    path: str
-    order: tracking.OrderMap
-    # En la laptop el panel ofrece simular el recorrido.
-    simulator: bool
-
-
-class DriverView(BaseModel):
-    number: int
-    status: str
-    store_name: str
-    customer_name: str
-    customer_phone: str
-    address: str | None
-    notes: str | None
-    map_url: str | None
-    map: tracking.OrderMap
-
-
-class PositionIn(BaseModel):
-    lat: float = Field(ge=-90, le=90)
-    lng: float = Field(ge=-180, le=180)
-    heading: float | None = Field(default=None, ge=0, le=360)
-
-
-@router.post("/api/panel/{slug}/orders/{order_id}/driver-link", response_model=DriverLink)
-async def driver_link(ctx: PanelTenant, order_id: uuid.UUID) -> DriverLink:
-    """Enlace para el motorizado. Va detrás de «#»: así no queda en los registros de los servidores."""
-    ctx.require_role(CASHIERS, "El enlace del motorizado lo dan el dueño, el gerente o la caja.")
-    order = await ctx.get_or_404(Order, order_id, "Ese pedido no existe.")
-    view = tracking.order_map(order)
-    if view is None:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Este pedido no tiene un delivery por GPS abierto.")
-    return DriverLink(
-        path=f"/moto#{tracking.driver_token(order)}",
-        order=view,
-        simulator=settings.is_dev and settings.r4_mode == "simulator",
-    )
-
-
-async def driver_order(
-    session: Annotated[AsyncSession, Depends(get_session)],
-    x_driver_token: Annotated[str, Header(max_length=1000)] = "",
-) -> tuple[Order, Tenant]:
-    order_id = tracking.read_driver_token(x_driver_token)
-    order = await session.get(Order, order_id) if order_id else None
-    if order is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Este enlace ya no sirve. Pide uno nuevo al restaurante.")
-    tenant = await session.get(Tenant, order.tenant_id)
-    if tenant is None or tenant.status == "suspended" or tracking.order_map(order) is None:
-        raise HTTPException(status.HTTP_410_GONE, "Este pedido ya se cerró. Gracias por la entrega.")
-    return order, tenant
-
-
-DriverOrder = Annotated[tuple[Order, Tenant], Depends(driver_order)]
-
-
-@router.get("/api/driver/order", response_model=DriverView)
-async def driver_view(found: DriverOrder) -> DriverView:
-    order, tenant = found
-    view = tracking.order_map(order)
-    assert view is not None
-    return DriverView(
-        number=order.number,
-        status=order.status,
-        store_name=tenant.name,
-        customer_name=order.customer_name,
-        customer_phone=format_phone(order.customer_phone),
-        address=order.address,
-        notes=order.notes,
-        map_url=map_link(order),
-        map=view,
-    )
-
-
-@router.post("/api/driver/location", status_code=status.HTTP_204_NO_CONTENT)
-async def driver_location(
-    found: DriverOrder, data: PositionIn, session: Annotated[AsyncSession, Depends(get_session)]
-) -> None:
-    order, _ = found
-    if order.status != "on_the_way":
-        raise HTTPException(status.HTTP_409_CONFLICT, "El restaurante todavía no marca que saliste.")
-    if await count(f"driver:{order.id}", 60) > 60:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Demasiadas posiciones seguidas.")
-    await tracking.move_driver(session, order, data.lat, data.lng, data.heading)

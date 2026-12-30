@@ -179,7 +179,15 @@ export function BrandMark() {
   )
 }
 
-function Login({ onLogin }: { onLogin: (me: Me) => void }) {
+export function Login({
+  onLogin,
+  title = 'Entra a tu panel',
+  hint = 'Usa el correo y la contraseña de tu restaurante.',
+}: {
+  onLogin: (me: Me) => void
+  title?: string
+  hint?: string
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -257,8 +265,8 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
           <BrandMark />
           <span>CuadreFly</span>
         </div>
-        <h1>Entra a tu panel</h1>
-        <p className="login-sub">Usa el correo y la contraseña de tu restaurante.</p>
+        <h1>{title}</h1>
+        <p className="login-sub">{hint}</p>
         <label>
           Correo
           <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -290,13 +298,24 @@ function Login({ onLogin }: { onLogin: (me: Me) => void }) {
 
 function StoreChooser({ me, onLogout }: { me: Me; onLogout: () => void }) {
   if (me.is_superadmin && me.stores.length === 0) return <Navigate to="admin" replace />
-  if (!me.is_superadmin && me.stores.length === 1) return <Navigate to={me.stores[0].slug} replace />
+  // El motorizado no tiene panel: trabaja en /moto.
+  const stores = me.stores.filter((s) => s.role !== 'rider')
+  const rides = stores.length < me.stores.length
+  if (!me.is_superadmin && stores.length === 0 && rides) return <Navigate to="/moto" replace />
+  if (!me.is_superadmin && stores.length === 1 && !rides) return <Navigate to={stores[0].slug} replace />
   return (
     <main className="panel-shell">
       <PanelHeader title="Elige una tienda" me={me} onLogout={onLogout} />
+      {rides && (
+        <p>
+          <Link className="btn btn-outline" to="/moto">
+            Ir a mis entregas
+          </Link>
+        </p>
+      )}
       {me.stores.length === 0 && <p className="empty">Tu usuario todavía no tiene una tienda asignada.</p>}
       <ul className="store-choices">
-        {me.stores.map((s) => (
+        {stores.map((s) => (
           <li key={s.slug}>
             <Link to={`/panel/${s.slug}`}>
               <span className="store-avatar" style={{ background: s.brand_color, color: onColor(s.brand_color) }}>
@@ -351,6 +370,8 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
     { to: `${base}/entrega`, label: 'Entrega', icon: <IconDelivery />, show: manager },
     { to: `${base}/equipo`, label: 'Equipo', icon: <IconTeam />, show: manager },
   ]
+
+  if (role === 'rider') return <Navigate to="/moto" replace />
 
   const exit = () => {
     onLogout()
@@ -427,7 +448,7 @@ function PanelStore({ me, onLogout }: { me: Me; onLogout: () => void }) {
         <div className="content" key={section}>
           <Routes>
             <Route index element={manager ? <Home slug={slug} firstName={me.full_name.split(' ')[0]} plan={plan} /> : toOrders} />
-            <Route path="pedidos" element={<OrdersBoard slug={slug} role={role} />} />
+            <Route path="pedidos" element={<OrdersBoard slug={slug} role={role} dispatch={includes(plan, 'gps')} />} />
             <Route
               path="caja"
               element={

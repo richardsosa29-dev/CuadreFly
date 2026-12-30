@@ -348,6 +348,8 @@ async def main() -> None:
         cashier = await _user(session, "caja@laesquina.test", "Caja La Esquina")
         session.add(Membership(user_id=kitchen.id, tenant_id=esquina.id, role="kitchen"))
         session.add(Membership(user_id=cashier.id, tenant_id=esquina.id, role="cashier"))
+        moto = await _user(session, "moto@laesquina.test", "Motorizado La Esquina")
+        session.add(Membership(user_id=moto.id, tenant_id=esquina.id, role="rider"))
 
         today = datetime.now(TZ).date()
         rate = (await session.execute(select(ExchangeRate).where(ExchangeRate.day == today))).scalar_one_or_none()
@@ -361,7 +363,7 @@ async def main() -> None:
         print(f"Listo: {esquina.name} ({n1} platos) y {brasa.name} ({n2} platos). Tasa {DEMO_RATE}.")
         print(
             "Usuarios: admin@cuadrefly.test, dueno@laesquina.test, dueno@brasaypan.test, "
-            "cocina@laesquina.test, caja@laesquina.test"
+            "cocina@laesquina.test, caja@laesquina.test, moto@laesquina.test"
         )
         print("Contraseña: la de SEED_PASSWORD (.env)")
 

@@ -43,6 +43,7 @@ La contraseña de todos los usuarios de prueba está en el archivo `.env.example
 | dueno@laesquina.test | Dueño de La Esquina | Todo en su tienda: pedidos, caja, pagos, menú, mi tienda, entrega y equipo |
 | caja@laesquina.test | Caja de La Esquina | Pedidos (también el pedido manual), pagos y agotados |
 | cocina@laesquina.test | Cocina de La Esquina | Pedidos (preparar y listo) y agotados |
+| moto@laesquina.test | Motorizado de La Esquina | Solo sus entregas, en http://localhost:5173/moto. No entra al panel |
 | dueno@brasaypan.test | Dueño de Brasa y Pan | Todo lo de su plan, **Arranque** (cobra por WhatsApp, sin Pago Móvil, caja del día ni zonas) |
 
 Los clientes de la tienda no tienen usuario: compran sin registrarse.
@@ -216,13 +217,39 @@ Si ya tenías la aplicación instalada, vuelve a encenderla con `docker compose 
    mapa. Si estás lejos de Las Mercedes dirá que no llegan hasta ahí: toca un punto cercano. Verás la ruta, los km, el
    tiempo y el precio en $ y Bs. «Ver cómo se calcula» muestra cada parte.
 2. Haz el pedido en efectivo y deja abierta la página del pedido.
-3. **Caja:** en Pedidos pulsa «Preparar», «Marcar listo» y «Salió». Luego «Motorizado» y «Simular el recorrido».
+3. **Caja:** en Pedidos pulsa «Preparar» y «Marcar listo». Luego «Motorizado» y «Simular el recorrido»: la moto sale sola,
+   avisa cada segundo y termina «afuera».
 4. En la página del cliente la moto avanza por la ruta. Al pulsar «Entregado», el mapa desaparece.
-5. **Moto real:** «Copiar enlace» abre la página del motorizado. En un teléfono necesita https (el túnel) y la pantalla encendida.
+5. **Moto real:** sigue la sección 5.10.
 6. **Dueño:** Entrega, «Delivery por GPS». Toca el mapa para probar precios, dibuja una zona, mueve sus esquinas y activa
    «Vista Hexágonos H3 / Demanda». Nada cambia en la tienda hasta pulsar «Guardar».
 
 Brasa y Pan está en Arranque: sigue con su tarifa única y el panel le ofrece pasar a Crece.
+
+### 5.10 Modo motorizado
+
+Si ya tenías la aplicación instalada: `docker compose up -d --build` y carga otra vez los datos (sección 3).
+
+**Alguien del equipo**
+1. **Cliente:** haz un pedido con pin, elige «Efectivo en $» y en «¿Con cuánto pagas?» escribe 50.
+2. **Caja:** «Preparar», «Motorizado» y toca «Motorizado La Esquina».
+3. **Motorizado:** en una ventana de incógnito entra a http://localhost:5173/moto con **moto@laesquina.test**. Ve la dirección,
+   la ruta, cuánto cobra y el vuelto. Si intenta abrir `/panel`, vuelve a sus entregas.
+4. Pulsa «Llegué al local». El siguiente botón espera a que la caja pulse «Marcar listo».
+5. «Iniciar viaje hacia el cliente»: desde ahí el cliente ve la moto. «Estoy afuera» también le avisa. «Marcar como entregado» cierra.
+
+**Alguien sin cuenta**
+1. En «Motorizado» pulsa «Copiar enlace» o «Enviar ruta por WhatsApp». Abre solo ese pedido.
+2. «Anular enlaces enviados», o asignar a otra persona, deja sin efecto los anteriores. Al entregar vence solo.
+
+**Código de entrega:** Entrega, «Pedir un código al entregar» y «Guardar». En los pedidos nuevos el cliente ve 4 dígitos y el
+motorizado los necesita para cerrar. A los 5 intentos fallidos se bloquea, y la caja lo cierra desde el panel.
+
+**Sin señal:** en el teléfono del motorizado activa el modo avión. Dice «Reconectando señal…», y lo que marque se envía al volver.
+
+**En un teléfono real** hace falta https (el túnel) y dar permiso de ubicación. El navegador solo comparte el GPS con la página
+a la vista: mientras usa Waze o Google Maps, el cliente ve la última posición. Quien tiene cuenta puede instalar el acceso
+directo desde la lista de entregas.
 
 ## 6. Pruebas generales
 
@@ -256,8 +283,8 @@ docker compose -f docker-compose.test.yml exec api python -m app.seed
 
 | Qué | Comando | Qué revisa |
 | --- | --- | --- |
-| API y seguridad (pytest, 55 pruebas, segundos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto, Google y límites de cada plan |
-| De punta a punta (Playwright, 30 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas; el cambio de plan |
+| API y seguridad (pytest, 81 pruebas, ~1 minuto) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm --build api-tests` | Permisos decididos por el servidor, cookie de sesión, CSRF, «Salir», bloqueo de ingresos, contraseñas temporales que vencen, hashes, código por correo, límite de pedidos, equipo, contacto, Google, límites de cada plan, precio del delivery y modo motorizado |
+| De punta a punta (Playwright, 33 pruebas, ~4 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm e2e` | Un cliente compra en Android y en iPhone, paga con Pago Móvil; cocina, caja y dueño usan el panel; «Salir»; permisos; las cuatro plantillas; el cambio de plan; el delivery en el mapa y la entrega del motorizado, también sin señal |
 | Carga (k6, ~5 minutos) | `docker compose -f docker-compose.test.yml --profile pruebas run --rm carga` | 300 clientes a la vez abren la tienda, miran platos, cotizan y piden. Con `-e PICO=1000` prueba con más; con `-e RAPIDA=1` dura un minuto |
 
 - Si una prueba de punta a punta falla, Playwright deja capturas y un video paso a paso en `e2e/test-results/` y un reporte en `e2e/reporte/index.html`.

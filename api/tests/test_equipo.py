@@ -7,7 +7,7 @@ def test_gerente_solo_maneja_caja_y_cocina(owner):
     email, temp, _ = add_member(owner, "manager")
     gerente = login(email, temp)
     team = gerente.get("/api/panel/laesquina/team").json()
-    assert team["assignable_roles"] == ["cashier", "kitchen"]
+    assert team["assignable_roles"] == ["cashier", "kitchen", "rider"]
     r = gerente.post("/api/panel/laesquina/team", json={"email": "x.dueno@laesquina.test", "full_name": "Xx Yy",
                                                         "role": "owner"})
     assert r.status_code == 403

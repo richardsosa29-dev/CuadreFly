@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
+import CashTendered, { isCash, tendered } from '../lib/CashTendered'
 import DropoffPicker from '../lib/DropoffPicker'
 import { usd } from '../lib/format'
 import { usePersistentState } from '../lib/persist'
@@ -36,6 +37,7 @@ export default function CheckoutPage() {
   const connected = useOnline()
   const online = payment === 'online'
   const [notes, setNotes] = useState('')
+  const [cash, setCash] = useState('')
 
   const canAsap = store.is_open
   const [when, setWhen] = useState<'asap' | 'scheduled'>(canAsap ? 'asap' : 'scheduled')
@@ -103,6 +105,11 @@ export default function CheckoutPage() {
       setSubmitError('Escribe la cédula de quien paga: con ella confirmamos tu pago solos.')
       return
     }
+    const cashCents = tendered(payment, mode === 'delivery', cash)
+    if (Number.isNaN(cashCents)) {
+      setSubmitError('Revisa con cuánto vas a pagar: escribe un monto como 20,00.')
+      return
+    }
     setSubmitting(true)
     try {
       const order = await api<{ id: string }>(`/api/public/stores/${encodeURIComponent(slug)}/orders`, {
@@ -117,6 +124,7 @@ export default function CheckoutPage() {
           coupon_code: quote?.coupon_code ?? null,
           items: draftItems(cart.lines),
           payment_method: online ? 'pago_movil' : payment,
+          cash_tendered_cents: cashCents || null,
           send_via: online ? 'pasarela' : 'whatsapp',
           notes: notes || null,
           customer: { name, phone, cedula: cedula || null },
@@ -341,11 +349,14 @@ export default function CheckoutPage() {
             {store.online_payment && <p className="hint choice-divider">O coordina el pago por WhatsApp:</p>}
             {PAYMENT_METHODS.map(([value, label]) => (
               <label key={value} className={`choice ${payment === value ? 'selected' : ''}`}>
-                <input type="radio" name="payment" checked={payment === value} onChange={() => setPayment(value)} />
+                <input type="radio" name="payment" checked={payment === value} onChange={() => { setPayment(value); setCash('') }} />
                 <span className="choice-main">{label}</span>
               </label>
             ))}
           </fieldset>
+          {mode === 'delivery' && isCash(payment) && (
+            <CashTendered method={payment} label="¿Con cuánto pagas?" value={cash} onChange={setCash} />
+          )}
           {!online && <p className="hint">Coordinas el pago con {store.name} por WhatsApp.</p>}
           <label className="field">
             <span>

@@ -86,6 +86,8 @@ class Tenant(Timestamps, Base):
 
     # Reglas de operación
     accepting_orders: Mapped[bool] = mapped_column(Boolean, default=True)
+    # El cliente da un código de 4 dígitos al recibir, y sin él el motorizado no puede cerrar la entrega.
+    delivery_pin_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     delivery_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     pickup_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     scheduling_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -137,7 +139,7 @@ class Membership(TenantScoped, Timestamps, Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    # owner | manager | cashier | kitchen
+    # owner | manager | cashier | kitchen | rider
     role: Mapped[str] = mapped_column(String(20), default="owner")
 
     user: Mapped[User] = relationship(back_populates="memberships")
@@ -354,6 +356,7 @@ class Order(TenantScoped, Timestamps, Base):
         Index("ix_orders_reconcile", "tenant_id", "payer_cedula", "total_bs_cents"),
         # Demanda por hexágono de destino.
         Index("ix_orders_h3_dest", "tenant_id", "h3_dest", "created_at"),
+        Index("ix_orders_rider", "rider_user_id", "status"),
     )
 
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -406,6 +409,19 @@ class Order(TenantScoped, Timestamps, Base):
     driver_lng: Mapped[float | None] = mapped_column(Float)
     driver_heading: Mapped[float | None] = mapped_column(Float)
     driver_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # Modo motorizado
+    rider_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL", name="fk_orders_rider_user_id")
+    )
+    # Sube al anular el enlace o reasignar: los enlaces con una versión anterior dejan de servir.
+    rider_link_version: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    # at_store | picked_up | on_the_way | arriving | delivered (tracking.py)
+    delivery_stage: Mapped[str | None] = mapped_column(String(12))
+    delivery_pin: Mapped[str | None] = mapped_column(String(4))
+    delivery_note: Mapped[str | None] = mapped_column(String(300))
+    # Con cuánto paga en efectivo: en $ o en Bs según el método.
+    cash_tendered_cents: Mapped[int | None] = mapped_column(Integer)
 
     items: Mapped[list["OrderItem"]] = relationship(lazy="selectin", cascade="all, delete-orphan")
 

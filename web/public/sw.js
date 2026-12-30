@@ -32,7 +32,8 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin) {
     if (req.mode === 'navigate') {
-      if (url.pathname.startsWith('/panel') || url.pathname.startsWith('/banco') || url.pathname.startsWith('/moto')) return
+      if (url.pathname.startsWith('/panel') || url.pathname.startsWith('/banco')) return
+      // /moto también abre sin señal: es la misma aplicación. Sus datos no se guardan aquí.
       event.respondWith(networkFirst(req, SHELL))
       return
     }

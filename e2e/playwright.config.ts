@@ -30,7 +30,7 @@ export default defineConfig({
     { name: 'panel', testMatch: /(panel|venta|codigo|plantillas|planes)\.spec/, use: { ...devices['Desktop Chrome'] } },
     {
       name: 'mapa',
-      testMatch: /delivery\.spec/,
+      testMatch: /(delivery|motorizado)\.spec/,
       use: {
         ...devices['Desktop Chrome'],
         // Sin la IP simulada: Cloudflare rechaza esa cabecera y no entregaría las calles del mapa.

@@ -1,0 +1,426 @@
+/* Modo motorizado: una mano, bajo el sol o de noche. Contraste alto y botones de 52 px o más. */
+
+@media (prefers-color-scheme: dark) {
+  body.theme-panel.theme-rider {
+    color-scheme: dark;
+    --bg: #16130f;
+    --surface: #26211b;
+    --surface-2: #302a23;
+    --line: #453d34;
+    --field-border: #9a9187;
+    --text: #f7f4ef;
+    --muted: #c9c1b6;
+    --accent-ink: #ff9b80;
+    --ok: #6fdca4;
+    --ok-bg: #123524;
+    --danger: #ff9c9c;
+    --danger-bg: #421d1e;
+  }
+
+  /* Solo el dibujo del mapa: los pines van aparte y conservan sus colores. */
+  .theme-rider .ride-map .maplibregl-canvas {
+    filter: invert(0.9) hue-rotate(180deg);
+  }
+}
+
+.theme-rider {
+  overscroll-behavior: none;
+}
+
+.theme-rider .btn {
+  min-height: 52px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ride-app,
+.rider-list {
+  display: flex;
+  flex-direction: column;
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+}
+
+.ride-app > .form-error {
+  margin: 0 16px 8px;
+}
+
+.ride-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+}
+
+.ride-top > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ride-top p,
+.ride-top h1,
+.rider-list header p,
+.rider-list h1 {
+  margin: 0;
+}
+
+.ride-top p,
+.rider-list header p {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ride-top h1 {
+  white-space: nowrap;
+  font: 800 1.375rem/1.2 var(--font-display);
+}
+
+.ride-back {
+  flex: none;
+  width: 52px;
+  padding: 0;
+}
+
+.gps {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.8125rem/1.2 var(--font-body);
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.gps i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--field-border);
+}
+
+.gps-live i {
+  background: var(--ok);
+}
+
+.gps-searching i,
+.gps-offline i {
+  background: #f08a00;
+}
+
+.gps-offline {
+  border-color: #f08a00;
+}
+
+.ride-map {
+  position: relative;
+  flex: 1 1 34dvh;
+  min-height: 240px;
+}
+
+.ride-map .map-box {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+
+.ride-eta {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  max-width: calc(100% - 84px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-weight: 600;
+}
+
+.ride-eta strong {
+  font: 800 1.5rem/1.15 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-body {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.ride-body p,
+.ride-body h2 {
+  margin: 0;
+}
+
+.ride-where {
+  display: grid;
+  gap: 4px;
+}
+
+.ride-where h2 {
+  font: 700 1.25rem/1.25 var(--font-display);
+}
+
+.ride-note {
+  font-weight: 600;
+}
+
+.ride-quick {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.ride-quick .btn {
+  padding: 0 8px;
+}
+
+.ride-hint {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.charge {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 2px solid;
+  border-radius: 14px;
+  color: var(--text);
+}
+
+.charge h2 {
+  font: 800 1.25rem/1.25 var(--font-display);
+}
+
+.charge h2 small {
+  display: block;
+  font: 600 1rem var(--font-body);
+}
+
+.charge a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.charge-paid {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.charge-collect {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.charge-collect h2 {
+  font-size: 1.5rem;
+}
+
+.charge-ask {
+  border-color: #f08a00;
+  background: var(--surface);
+}
+
+.ride-items summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.ride-items ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ride-foot {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.ride-pending {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.theme-rider .ride-next {
+  width: 100%;
+  min-height: 64px;
+  font-size: 1.125rem;
+}
+
+.ride-close {
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.ride-close::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.ride-close form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.ride-close h2,
+.ride-close p {
+  margin: 0;
+}
+
+.ride-close form > h2 {
+  font: 800 1.375rem/1.2 var(--font-display);
+}
+
+.theme-rider .ride-close .field input.ride-pin {
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  font: 700 2rem var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+/* Lista de entregas */
+
+.rider-list {
+  gap: 16px;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.rider-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rider-list h1 {
+  font: 800 1.75rem/1.2 var(--font-display);
+}
+
+.rider-list ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rider-list li button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 1rem/1.4 var(--font-body);
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.rider-list li button:active {
+  background: var(--surface-2);
+}
+
+.rider-list-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.rider-empty {
+  display: grid;
+  gap: 6px;
+  margin: auto 0;
+  text-align: center;
+}
+
+.rider-empty h2,
+.rider-empty p,
+.rider-install h2,
+.rider-install p {
+  margin: 0;
+}
+
+.rider-empty h2,
+.rider-install h2 {
+  font: 700 1.25rem/1.25 var(--font-display);
+}
+
+.rider-install {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.rider-install div {
+  display: flex;
+  gap: 8px;
+}
+
+/* Teléfono acostado en el soporte de la moto: mapa a la izquierda. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ride-app {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    max-width: none;
+  }
+
+  .ride-top,
+  .ride-app > .form-error {
+    grid-column: 2;
+  }
+
+  .ride-map {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    height: 100dvh;
+  }
+}

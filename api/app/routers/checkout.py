@@ -125,6 +125,8 @@ class OrderOut(BaseModel):
     payment_label: str
     whatsapp_url: str | None
     payment: PaymentInfo | None = None
+    delivery_stage: str | None = None
+    delivery_pin: str | None = None  # el código que el cliente le da al motorizado al recibir
     map: tracking.OrderMap | None = None  # solo con delivery por GPS y mientras está abierto
 
 
@@ -405,5 +407,7 @@ async def _order_out(ctx: PublicTenant, order: Order) -> OrderOut:
         payment_label=PAYMENT_LABELS.get(order.payment_method, order.payment_method),
         whatsapp_url=wa,
         payment=payment_info,
+        delivery_stage=order.delivery_stage,
+        delivery_pin=order.delivery_pin if order.status not in tracking.CLOSED else None,
         map=tracking.order_map(order),
     )

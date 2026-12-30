@@ -10,11 +10,11 @@ from sqlalchemy import func, or_, select
 
 from .. import events, tracking
 from ..hours import TZ, format_when
-from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product
-from ..orders import PAYMENT_LABELS, OrderCreate, create_order, delivery_label, format_phone, map_link, quote
+from ..models import AuditEvent, Category, DeliveryZone, ExchangeRate, Order, Payment, Product, User
+from ..orders import PAYMENT_LABELS, OrderCreate, create_order, delivery_label, format_phone, map_link, payment_label, quote
 from ..plans import PLAN_FEATURES, PLAN_NAMES, Feature, Plan, require
 from ..rates import rate_str
-from ..tenancy import CASHIERS, MANAGERS, PanelTenant
+from ..tenancy import CASHIERS, MANAGERS, PanelTenant, TenantContext
 
 router = APIRouter(prefix="/api/panel/{slug}", tags=["panel"])
 
@@ -112,6 +112,12 @@ class PanelOrder(BaseModel):
     map_url: str | None  # el pin del cliente, si el delivery es por GPS
     notes: str | None
     payment_label: str
+    paid: bool  # confirmado por el banco
+    rider_id: uuid.UUID | None
+    rider_name: str | None
+    delivery_stage: str | None
+    delivery_note: str | None  # lo que anotó el motorizado al entregar
+    driver: tracking.DriverPosition | None
     total_usd_cents: int
     total_bs_cents: int
     items: list[PanelOrderItem]
@@ -132,8 +138,7 @@ async def orders(ctx: PanelTenant) -> list[PanelOrder]:
         .limit(300)
     )
     rows = (await ctx.session.execute(stmt)).scalars().all()
-    zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
-    return [_order(o, zones) for o in rows]
+    return await _orders(ctx, list(rows))
 
 
 class ManualOrderIn(OrderCreate):
@@ -161,8 +166,7 @@ async def create_manual_order(ctx: PanelTenant, data: ManualOrderIn) -> PanelOrd
     await ctx.session.commit()
     await ctx.session.refresh(order)
     await events.publish(ctx.tenant_id, "order.new", order_id=str(order.id), number=order.number)
-    zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
-    return _order(order, zones)
+    return (await _orders(ctx, [order]))[0]
 
 
 @router.patch("/orders/{order_id}", response_model=PanelOrder)
@@ -177,14 +181,10 @@ async def set_status(ctx: PanelTenant, order_id: uuid.UUID, data: StatusPatch) -
         raise HTTPException(status.HTTP_409_CONFLICT, "Ese cambio de estado no es posible para este pedido.")
     if data.status == "on_the_way" and order.fulfillment != "delivery":
         raise HTTPException(status.HTTP_409_CONFLICT, "Un pedido de pick-up no sale en camino.")
-    order.status = data.status
-    if data.status in ("delivered", "cancelled"):
-        tracking.forget_driver(order)
+    tracking.set_status(order, data.status)
     await ctx.session.commit()
-    await events.publish(ctx.tenant_id, "order.updated", order_id=str(order.id), status=order.status)
-    await events.publish_order(order.id, "order.updated", status=order.status)
-    zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
-    return _order(order, zones)
+    await tracking.announce(order)
+    return (await _orders(ctx, [order]))[0]
 
 
 # --- Pagos -------------------------------------------------------------------------
@@ -367,7 +367,15 @@ async def summary(ctx: PanelTenant, day: date | None = None) -> CashSummary:
     )
 
 
-def _order(o: Order, zones: dict[uuid.UUID, str]) -> PanelOrder:
+async def _orders(ctx: TenantContext, rows: list[Order]) -> list[PanelOrder]:
+    zones = {z.id: z.name for z in (await ctx.session.execute(ctx.select(DeliveryZone))).scalars()}
+    ids = {o.rider_user_id for o in rows if o.rider_user_id}
+    names = await ctx.session.execute(select(User.id, User.full_name).where(User.id.in_(ids))) if ids else []
+    riders = {uid: name for uid, name in names}
+    return [_order(o, zones, riders) for o in rows]
+
+
+def _order(o: Order, zones: dict[uuid.UUID, str], riders: dict[uuid.UUID, str]) -> PanelOrder:
     return PanelOrder(
         id=o.id,
         number=o.number,
@@ -383,7 +391,13 @@ def _order(o: Order, zones: dict[uuid.UUID, str]) -> PanelOrder:
         map_url=map_link(o),
         address=o.address,
         notes=o.notes,
-        payment_label=PAYMENT_LABELS.get(o.payment_method, o.payment_method),
+        payment_label=payment_label(o),
+        paid=o.paid_at is not None,
+        rider_id=o.rider_user_id,
+        rider_name=riders.get(o.rider_user_id) if o.rider_user_id else None,
+        delivery_stage=o.delivery_stage,
+        delivery_note=o.delivery_note,
+        driver=tracking.driver_position(o),
         total_usd_cents=o.total_usd_cents,
         total_bs_cents=o.total_bs_cents,
         items=[

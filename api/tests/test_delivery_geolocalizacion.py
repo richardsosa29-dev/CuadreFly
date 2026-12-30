@@ -285,6 +285,12 @@ def test_ajustes_validan_y_solo_los_cambia_quien_puede(gps, boss):  # noqa: F811
     assert len(cells) >= 127 and all(len(c["geometry"]["coordinates"][0]) in (6, 7) for c in cells)
 
 
+def pulso(lat: float, lng: float, ago: float = 0, **extra) -> dict:
+    now = datetime.now(UTC)
+    point = {"lat": lat, "lng": lng, "accuracy": 10, "recorded_at": (now - timedelta(seconds=ago)).isoformat(), **extra}
+    return {"sent_at": now.isoformat(), "points": [point]}
+
+
 def test_la_moto_se_ve_solo_en_camino(gps, boss):  # noqa: F811
     order_id = pedir(CERCA, cotizar(CERCA)["delivery"]["token"]).json()["id"]
     try:
@@ -292,31 +298,33 @@ def test_la_moto_se_ve_solo_en_camino(gps, boss):  # noqa: F811
         token = boss.post(f"{panel}/driver-link").json()["path"].split("#")[1]
         moto = client()
         moto.headers["X-Driver-Token"] = token
-        view = moto.get("/api/driver/order").json()
+        api = f"/api/rider/orders/{order_id}"
+        view = moto.get("/api/rider/active").json()["orders"][0]
         assert view["address"] == "Casa de prueba" and view["map"]["dropoff"] == CERCA
-        here = {"lat": 10.442, "lng": -66.838, "heading": 5}
-        assert moto.post("/api/driver/location", json=here).status_code == 409  # todavía no sale
-        assert client().get("/api/driver/order").status_code == 401
+        # Antes de salir la ve el comercio, pero no el cliente.
+        assert moto.post(f"{api}/telemetry", json=pulso(10.4405, -66.838)).json()["accepted"] == 1
+        assert client().get(f"{STORE}/orders/{order_id}").json()["map"]["driver"] is None
+        assert client().get("/api/rider/active").status_code == 401
         # El enlace de la moto no abre el panel ni sirve como cotización.
         assert client().get(f"{PANEL}/orders", cookies={"cf_session": token}).status_code == 401
         assert dp.verify(token, uuid.uuid4(), dp.Point(**CERCA), None) is None
 
         for s in ("preparing", "ready", "on_the_way"):
             assert boss.patch(panel, json={"status": s}).status_code == 200
-        assert moto.post("/api/driver/location", json=here).status_code == 204
+        assert moto.post(f"{api}/telemetry", json=pulso(10.441, -66.838, heading=5)).json()["accepted"] == 1
         seen = client().get(f"{STORE}/orders/{order_id}").json()["map"]["driver"]
-        assert (seen["lat"], seen["lng"], seen["heading"]) == (10.442, -66.838, 5)
+        assert (seen["lat"], seen["lng"], seen["heading"]) == (10.441, -66.838, 5)
 
         # El simulador recorre la ruta hasta la puerta del cliente.
         r = client().post("/api/dev/delivery/ride", json={"order_id": order_id, "seconds": 2})
         assert r.status_code == 202, r.text
-        clock.sleep(3)
+        clock.sleep(3.5)
         seen = client().get(f"{STORE}/orders/{order_id}").json()["map"]["driver"]
         assert (seen["lat"], seen["lng"]) == pytest.approx((CERCA["lat"], CERCA["lng"]), abs=1e-5)
 
         assert boss.patch(panel, json={"status": "delivered"}).status_code == 200
         assert client().get(f"{STORE}/orders/{order_id}").json()["map"] is None
-        assert moto.post("/api/driver/location", json=here).status_code == 410
+        assert moto.post(f"{api}/telemetry", json=pulso(10.441, -66.838)).status_code == 410
 
         async def forgotten(s) -> None:
             o = await s.get(Order, uuid.UUID(order_id))

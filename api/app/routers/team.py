@@ -1,7 +1,8 @@
 """Equipo de una tienda: el dueño (o el gerente) da acceso al panel a su personal.
 
 Reglas:
-- Dueño y superadmin asignan cualquier puesto; el gerente solo caja y cocina, y solo toca a esos.
+- Dueño y superadmin asignan cualquier puesto; el gerente solo caja, cocina y motorizado, y solo toca a esos.
+- El motorizado no entra al panel: solo ve sus entregas en /moto. Viene con el plan Crece.
 - Nadie cambia su propio puesto ni se quita a sí mismo, y la tienda nunca se queda sin dueño.
 - Un correo que ya tiene cuenta solo se vincula: conserva su contraseña.
 - La contraseña solo se restablece si la cuenta es exclusiva de esta tienda; así un dueño no puede
@@ -16,22 +17,25 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload
 
-from ..models import AuditEvent, Membership, User
+from ..models import AuditEvent, Membership, Order, User
+from ..plans import has
 from ..security import revoke_user_sessions, set_temp_password, temp_password
-from ..tenancy import MANAGERS, PanelTenant, TenantContext
+from ..tenancy import MANAGERS, RIDER, PanelTenant, TenantContext
+from ..tracking import RIDER_OPEN
+from .rider import NEEDS_PLAN
 
 router = APIRouter(prefix="/api/panel/{slug}/team", tags=["equipo"])
 
-Role = Literal["owner", "manager", "cashier", "kitchen"]
+Role = Literal["owner", "manager", "cashier", "kitchen", "rider"]
 # Qué puestos puede dar (y a quién puede tocar) cada puesto.
 ASSIGNABLE: dict[str, set[str]] = {
-    "superadmin": {"owner", "manager", "cashier", "kitchen"},
-    "owner": {"owner", "manager", "cashier", "kitchen"},
-    "manager": {"cashier", "kitchen"},
+    "superadmin": {"owner", "manager", "cashier", "kitchen", "rider"},
+    "owner": {"owner", "manager", "cashier", "kitchen", "rider"},
+    "manager": {"cashier", "kitchen", "rider"},
 }
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -92,6 +96,24 @@ class PasswordReset(BaseModel):
 def _assignable(ctx: TenantContext) -> set[str]:
     ctx.require_role(MANAGERS, "Solo el dueño o el gerente manejan el equipo.")
     return ASSIGNABLE.get(ctx.role or "", set())
+
+
+def _in_plan(ctx: TenantContext, role: str) -> bool:
+    return role != RIDER or has(ctx.tenant, "gps")
+
+
+def _check_plan(ctx: TenantContext, role: str) -> None:
+    if not _in_plan(ctx, role):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, NEEDS_PLAN)
+
+
+async def _release_orders(ctx: TenantContext, user_id: uuid.UUID) -> None:
+    """Quien deja de ser motorizado suelta sus entregas abiertas, para que la caja las reasigne."""
+    await ctx.session.execute(
+        update(Order)
+        .where(Order.tenant_id == ctx.tenant_id, Order.rider_user_id == user_id, Order.status.in_(RIDER_OPEN))
+        .values(rider_user_id=None, driver_lat=None, driver_lng=None, driver_heading=None, driver_updated_at=None)
+    )
 
 
 async def _other_store_users(ctx: TenantContext, user_ids: list[uuid.UUID]) -> set[uuid.UUID]:
@@ -159,10 +181,10 @@ async def list_team(ctx: PanelTenant) -> TeamOut:
         .all()
     )
     elsewhere = await _other_store_users(ctx, [m.user_id for m in members])
-    order = {"owner": 0, "manager": 1, "cashier": 2, "kitchen": 3}
+    order = {"owner": 0, "manager": 1, "cashier": 2, "kitchen": 3, "rider": 4}
     out = [_to_member(ctx, m, allowed, m.user_id in elsewhere) for m in members]
     out.sort(key=lambda x: (order.get(x.role, 9), x.full_name.lower()))
-    return TeamOut(members=out, assignable_roles=[r for r in ("owner", "manager", "cashier", "kitchen") if r in allowed])
+    return TeamOut(members=out, assignable_roles=[r for r in order if r in allowed and _in_plan(ctx, r)])
 
 
 @router.post("", response_model=MemberAdded, status_code=status.HTTP_201_CREATED)
@@ -171,6 +193,7 @@ async def add_member(ctx: PanelTenant, data: MemberIn, response: Response) -> Me
     allowed = _assignable(ctx)
     if data.role not in allowed:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Tu puesto no puede dar ese acceso.")
+    _check_plan(ctx, data.role)
 
     user = (await ctx.session.execute(select(User).where(func.lower(User.email) == data.email))).scalar_one_or_none()
     password: str | None = None
@@ -215,6 +238,9 @@ async def change_role(ctx: PanelTenant, member_id: uuid.UUID, data: RolePatch) -
     if m.role == "owner" and data.role != "owner" and await _owners(ctx) <= 1:
         raise HTTPException(status.HTTP_409_CONFLICT, "La tienda necesita al menos un dueño.")
     if m.role != data.role:
+        _check_plan(ctx, data.role)
+        if m.role == RIDER:
+            await _release_orders(ctx, m.user_id)
         _audit(ctx, "team.role_changed", {"email": m.user.email, "from": m.role, "to": data.role})
         m.role = data.role
         await ctx.session.commit()
@@ -250,6 +276,7 @@ async def remove_member(ctx: PanelTenant, member_id: uuid.UUID) -> Response:
         raise HTTPException(status.HTTP_409_CONFLICT, "La tienda necesita al menos un dueño.")
     _audit(ctx, "team.removed", {"email": m.user.email, "role": m.role})
     user_id = m.user_id
+    await _release_orders(ctx, user_id)
     await ctx.session.delete(m)
     await ctx.session.commit()
     # Su acceso a esta tienda ya se perdió con la membresía; si no le queda ninguna, se cierran sus sesiones.

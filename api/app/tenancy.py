@@ -26,6 +26,8 @@ STORE_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="N
 MANAGERS = frozenset({"owner", "manager", "superadmin"})
 CASHIERS = MANAGERS | {"cashier"}
 ALL_STAFF = CASHIERS | {"kitchen"}
+# El motorizado no entra al panel: solo a sus entregas (routers/rider.py).
+RIDER = "rider"
 
 
 @dataclass
@@ -96,7 +98,8 @@ async def panel_context(session: AsyncSession, user: User, slug: str) -> TenantC
             select(Membership).where(Membership.user_id == user.id, Membership.tenant_id == tenant.id)
         )
     ).scalar_one_or_none()
-    if membership is None:
+    # Solo los puestos del panel. Un motorizado no pasa de aquí, tampoco en las rutas que se agreguen después.
+    if membership is None or membership.role not in ALL_STAFF:
         return None
     return TenantContext(tenant=tenant, session=session, role=membership.role, user_id=user.id)
 

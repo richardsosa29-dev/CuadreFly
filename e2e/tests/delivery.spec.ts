@@ -1,39 +1,9 @@
-import { devices, expect, test, type Page } from '@playwright/test'
-import { agregarPlato, entrar, telefono } from './ayuda'
-
-/** Guarda una captura si se pide (CAPTURAS=/carpeta), para revisar el mapa a ojo. */
-async function foto(page: Page, nombre: string) {
-  if (!process.env.CAPTURAS) return
-  await page.waitForTimeout(3500) // los mosaicos llegan por internet
-  await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` })
-}
+import { expect, test } from '@playwright/test'
+import { entrar, foto, pedirConPin } from './ayuda'
 
 test('el cliente marca su ubicación, paga por distancia y ve llegar la moto', async ({ page, browser }) => {
   test.setTimeout(120_000)
-  const casa = { latitude: 10.4931, longitude: -66.8535 }
-  const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
-  const telefonoCliente = await browser.newContext({ ...pixel, locale: 'es-VE', geolocation: casa, permissions: ['geolocation'] })
-  const cliente = await telefonoCliente.newPage()
-  await cliente.goto('/t/laesquina')
-  await agregarPlato(cliente, 'Pabellón')
-  await cliente.locator('.cart-bar').click()
-  await cliente.getByRole('button', { name: /Continuar/ }).click()
-  await cliente.getByRole('button', { name: 'Usar mi ubicación' }).click()
-  await expect(cliente.locator('.dropoff-fee')).toContainText(/Delivery \$/)
-  await expect(cliente.locator('.map-pin')).toBeVisible()
-  await cliente.locator('.map-box').scrollIntoViewIfNeeded()
-  await foto(cliente, 'm1-entrega')
-  await cliente.getByText('Ver cómo se calcula').click()
-  await expect(cliente.locator('.breakdown')).toContainText('Tarifa base')
-
-  const nombre = `Cliente Mapa ${Date.now() % 100000}`
-  await cliente.getByLabel('Dirección').fill('Edificio de prueba, piso 2')
-  await cliente.getByLabel('Nombre y apellido').fill(nombre)
-  await cliente.getByLabel('Teléfono', { exact: true }).fill(telefono())
-  await cliente.getByRole('radio', { name: /Efectivo/ }).first().check()
-  await cliente.locator('.bottom-action button').click()
-  await expect(cliente.getByRole('heading', { name: /envíalo por WhatsApp/ })).toBeVisible()
-  await expect(cliente.locator('.ride-status')).toContainText('de recorrido')
+  const { cliente, nombre, telefonoCliente, pixel } = await pedirConPin(browser, foto)
 
   // La caja lo despacha y saca el enlace del motorizado.
   await entrar(page, 'caja@laesquina.test')
@@ -42,7 +12,7 @@ test('el cliente marca su ubicación, paga por distancia y ve llegar la moto', a
   for (const paso of ['Preparar', 'Marcar listo', 'Salió']) await tarjeta.getByRole('button', { name: paso }).click()
   await tarjeta.getByRole('button', { name: 'Motorizado' }).click()
   const dialogo = page.getByRole('dialog', { name: /Motorizado/ })
-  const enlace = await dialogo.getByRole('link', { name: 'Enviar por WhatsApp' }).getAttribute('href')
+  const enlace = await dialogo.getByRole('link', { name: 'Enviar ruta por WhatsApp' }).getAttribute('href')
   const url = /https?:\/\/\S+\/moto#\S+/.exec(decodeURIComponent(enlace!))![0]
 
   // El motorizado comparte su ubicación y el cliente la ve sin recargar.
@@ -52,7 +22,7 @@ test('el cliente marca su ubicación, paga por distancia y ve llegar la moto', a
   const moto = await telefonoMoto.newPage()
   await moto.goto(url)
   await expect(moto.getByText('Edificio de prueba, piso 2')).toBeVisible()
-  await moto.getByRole('button', { name: 'Compartir mi ubicación' }).click()
+  await expect(moto.getByText('GPS activo · En línea')).toBeVisible({ timeout: 20_000 }) // ya dio el permiso
   await expect(cliente.locator('.map-driver')).toBeVisible({ timeout: 25_000 })
   await expect(cliente.locator('.ride-status')).toContainText(/La moto está a .* de ti/)
   await expect(dialogo.locator('.map-driver')).toBeVisible()

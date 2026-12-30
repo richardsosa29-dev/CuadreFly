@@ -158,6 +158,7 @@ class DeliverySettings(BaseModel):
     schedule_days_ahead: int = Field(ge=1, le=14)
     whatsapp: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=300)
+    delivery_pin_enabled: bool = False
     zones: list[ZoneIn] = Field(max_length=30)
     hours: list[HoursIn] = Field(max_length=28)
 
@@ -189,6 +190,7 @@ async def _delivery(ctx: TenantContext, notes: list[str] | None = None) -> Deliv
         schedule_days_ahead=t.schedule_days_ahead,
         whatsapp=format_phone(t.whatsapp) if t.whatsapp else None,
         address=t.address,
+        delivery_pin_enabled=t.delivery_pin_enabled,
         zones=[
             ZoneOut(id=z.id, name=z.name, fee_usd_cents=z.fee_usd_cents, eta_minutes=z.eta_minutes, is_active=z.is_active)
             for z in zones
@@ -254,6 +256,7 @@ async def put_delivery(ctx: PanelTenant, data: DeliverySettings) -> DeliveryOut:
     t.slot_capacity = data.slot_capacity
     t.schedule_days_ahead = data.schedule_days_ahead
     t.whatsapp = whatsapp
+    t.delivery_pin_enabled = data.delivery_pin_enabled
     t.address = (data.address or "").strip() or None
 
     # Zonas: se actualizan las que vienen; las que faltan se borran, salvo que tengan pedidos

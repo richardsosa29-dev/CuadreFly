@@ -137,24 +137,38 @@ async def _ride(order_id: uuid.UUID, seconds: int) -> None:
         points = (order.route_polyline or {}).get("coordinates", []) if order else []
     if len(points) < 2:
         return
-    for lat, lng, heading in _along(points, max(1, seconds // 2)):
+    for lat, lng, heading in _along(points, seconds):
         async with SessionLocal() as session:
             order = await session.get(Order, order_id)
             if order is None or order.status != "on_the_way":
                 return
-            await tracking.move_driver(session, order, lat, lng, heading)
-        await asyncio.sleep(2)
+            tracking.place_driver(order, lat, lng, heading)
+            await session.commit()
+            await tracking.report_rider(order.tenant_id, f"o:{order.id}", lat, lng)
+            await tracking.announce_driver(order)
+        await asyncio.sleep(1)
+    async with SessionLocal() as session:
+        order = await session.get(Order, order_id)
+        if order is not None and order.delivery_stage == "on_the_way":
+            order.delivery_stage = "arriving"
+            await session.commit()
+            await tracking.announce(order)
 
 
 @delivery_router.post("/ride", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(_require_simulator)])
 async def simulate_ride(
     data: SimulatedRide, background: BackgroundTasks, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> dict[str, bool]:
-    """Mueve la moto por la ruta del pedido, como si el motorizado compartiera su GPS."""
+    """Hace el reparto: sale del local si el pedido está listo, recorre la ruta con un aviso por segundo y
+    termina en «afuera». Solo falta marcarlo como entregado."""
     order = await session.get(Order, data.order_id)
     if order is None or tracking.order_map(order) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ese pedido no tiene un delivery por GPS abierto.")
+    if order.status == "ready":
+        tracking.set_status(order, "on_the_way")
+        await session.commit()
+        await tracking.announce(order)
     if order.status != "on_the_way":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Primero marca que el pedido salió.")
+        raise HTTPException(status.HTTP_409_CONFLICT, "Primero marca el pedido como listo.")
     background.add_task(_ride, order.id, data.seconds)
     return {"ok": True}

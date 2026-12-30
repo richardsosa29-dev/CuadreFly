@@ -4,6 +4,7 @@ El cliente nunca manda precios: manda productos, opciones y cantidades, y aquí 
 con el menú y la tasa vigentes. La misma función sirve para mostrar el total y para crear el pedido.
 """
 
+import secrets
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
@@ -19,7 +20,7 @@ from .delivery_pricing import DeliveryQuote, Point
 from .hours import TZ, format_when, schedule_slots, store_status
 from .models import BusinessHours, Coupon, Customer, DeliveryPricing, DeliveryZone, Order, OrderItem, Product, Tenant
 from .money import usd_to_bs_cents
-from .plans import usable_zones
+from .plans import has, usable_zones
 from .rates import current_rate
 from .tenancy import TenantContext
 
@@ -32,6 +33,10 @@ PAYMENT_LABELS: dict[str, str] = {
     "zelle": "Zelle",
     "punto": "Punto de venta en la entrega",
 }
+
+
+# En estos el cliente puede decir con cuánto paga, para que el motorizado lleve el vuelto.
+CASH_METHODS = ("efectivo_usd", "efectivo_bs")
 
 
 # --- Entrada ----------------------------------------------------------------------
@@ -88,6 +93,8 @@ class OrderCreate(OrderDraft):
     customer: CustomerIn
     payment_method: PaymentMethod
     notes: str | None = Field(default=None, max_length=300)
+    # Con cuánto paga: en $ si es efectivo_usd, en Bs si es efectivo_bs. En los demás métodos se ignora.
+    cash_tendered_cents: int | None = Field(default=None, gt=0, le=1_000_000_000)
     # pasarela: Pago Móvil conciliado con R4 · whatsapp: el pedido sale por chat y el pago se coordina ahí
     send_via: Literal["pasarela", "whatsapp"] = "whatsapp"
     # Precio del delivery que vio el cliente, firmado por /quote. Obligatorio si hay pin.
@@ -283,6 +290,10 @@ async def quote(ctx: TenantContext, draft: OrderDraft, now: datetime | None = No
 
     q.total_usd_cents = q.subtotal_usd_cents - q.discount_usd_cents + q.delivery_fee_usd_cents
     q.total_bs_cents = usd_to_bs_cents(q.total_usd_cents, q.rate)
+    if isinstance(draft, OrderCreate) and draft.cash_tendered_cents and draft.payment_method in CASH_METHODS:
+        total = q.total_usd_cents if draft.payment_method == "efectivo_usd" else q.total_bs_cents
+        if draft.cash_tendered_cents < total:
+            q.problems.append(Problem("cash_short", "Con ese monto no alcanza. Escribe con cuánto vas a pagar."))
     return q
 
 
@@ -392,6 +403,7 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
         notes=(data.notes or "").strip() or None,
         payment_method=data.payment_method,
         payer_cedula=data.customer.cedula,
+        cash_tendered_cents=data.cash_tendered_cents if data.payment_method in CASH_METHODS else None,
         coupon_code=q.coupon_code,
         subtotal_usd_cents=q.subtotal_usd_cents,
         discount_usd_cents=q.discount_usd_cents,
@@ -423,6 +435,9 @@ async def create_order(ctx: TenantContext, data: OrderCreate, q: Quote, channel:
         order.duration_min = d.route.duration_min
         order.h3_origin, order.h3_dest = d.h3_origin, d.h3_dest
         order.pricing_breakdown_json = {**asdict(d.breakdown), "estimated": d.route.estimated}
+    # El código se muestra en el seguimiento, así que un pedido tomado por la caja no lo lleva.
+    if t.delivery_pin_enabled and has(t, "gps") and data.fulfillment == "delivery" and channel != "manual":
+        order.delivery_pin = f"{secrets.randbelow(10_000):04d}"
     ctx.add(order)
 
     if q.coupon_code:
@@ -445,6 +460,16 @@ def km_label(km: Decimal | float) -> str:
 def delivery_label(order: Order, zone_name: str | None) -> str | None:
     """A dónde va el pedido en pocas palabras: la zona o, con GPS, la distancia."""
     return zone_name or (km_label(order.distance_km) if order.distance_km is not None else None)
+
+
+def payment_label(order: Order) -> str:
+    """El método y, en efectivo, con cuánto paga y el vuelto."""
+    label = PAYMENT_LABELS.get(order.payment_method, order.payment_method)
+    if order.cash_tendered_cents is None:
+        return label
+    money, total = (_usd, order.total_usd_cents) if order.payment_method == "efectivo_usd" else (_bs, order.total_bs_cents)
+    change = order.cash_tendered_cents - total
+    return f"{label} (paga con {money(order.cash_tendered_cents)}, " + (f"vuelto {money(change)})" if change else "exacto)")
 
 
 def map_link(order: Order) -> str | None:
@@ -483,7 +508,7 @@ def whatsapp_message(tenant: Tenant, order: Order, zone_name: str | None) -> str
         lines.append(f"Dirección: {order.address or '—'}")
     when = format_when(order.scheduled_for) if order.scheduled_for else "Lo antes posible"
     lines.append(f"Entrega: {when}")
-    lines.append(f"Pago: {PAYMENT_LABELS.get(order.payment_method, order.payment_method)}")
+    lines.append(f"Pago: {payment_label(order)}")
     if order.notes:
         lines.append(f"Comentario: {order.notes}")
     return "\n".join(lines)

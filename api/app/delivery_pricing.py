@@ -20,14 +20,14 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
 from .config import settings
+from .geo import H3_RES, Point
 from .hours import TZ, in_window
 from .models import DeliveryPricing, Order
 from .plans import has
 from .routing import Route, haversine_km, route
 from .tenancy import TenantContext
+from .tracking import active_riders
 
-# Hexágonos de unos 0,5 km de lado.
-H3_RES = 8
 QUOTE_MINUTES = 5
 _AUDIENCE = "delivery-quote"
 # Pedidos que cuentan para la demanda: los que siguen abiertos y son recientes.
@@ -35,17 +35,6 @@ _OPEN = ("new", "preparing", "ready", "on_the_way")
 SURGE_WINDOW = timedelta(minutes=45)
 
 NO_COVERAGE = "Aún no llegamos hasta ahí. Mueve el pin o cambia a pick-up."
-
-
-class Point(BaseModel):
-    lat: float = Field(ge=-90, le=90)
-    lng: float = Field(ge=-180, le=180)
-
-    @model_validator(mode="after")
-    def _round(self) -> "Point":
-        # 5 decimales ≈ 1 m: el mismo pin siempre es el mismo punto.
-        self.lat, self.lng = round(self.lat, 5), round(self.lng, 5)
-        return self
 
 
 # --- Polígonos --------------------------------------------------------------------
@@ -213,6 +202,12 @@ async def nearby_load(ctx: TenantContext, cell: str, now: datetime) -> float:
     return sum(n if c == cell else n / 2 for c, n in rows)
 
 
+async def available_riders(ctx: TenantContext, origin: str, dest: str) -> int:
+    """Motorizados transmitiendo a unos 3 km del local o del destino. Más oferta baja el recargo por demanda;
+    si ninguno transmite, cuenta como uno: nunca lo sube."""
+    return await active_riders(ctx.tenant_id, set(h3.grid_disk(origin, 3)) | set(h3.grid_disk(dest, 3)))
+
+
 async def calculate(
     ctx: TenantContext, cfg: DeliveryPricing, dest: Point, scheduled_for: datetime | None = None, now: datetime | None = None
 ) -> DeliveryQuote:
@@ -238,7 +233,8 @@ async def calculate(
     surge = 1.0
     # Un pedido programado no paga la demanda ni la lluvia de ahora.
     if cfg.surge_enabled and scheduled_for is None:
-        surge = surge_multiplier(await nearby_load(ctx, q.h3_dest, now), cfg.surge_from_orders, cfg.surge_max_pct)
+        load_ = await nearby_load(ctx, q.h3_dest, now) / max(1, await available_riders(ctx, q.h3_origin, q.h3_dest))
+        surge = surge_multiplier(load_, cfg.surge_from_orders, cfg.surge_max_pct)
     rain = cfg.rain_surcharge_pct if cfg.rain_active and scheduled_for is None else 0
     when = (scheduled_for or now).astimezone(TZ).time()
     night = cfg.night_surcharge_pct if in_window(when, cfg.night_from, cfg.night_to) else 0

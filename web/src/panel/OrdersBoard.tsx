@@ -24,6 +24,11 @@ type PanelOrder = {
   map_url: string | null
   notes: string | null
   payment_label: string
+  rider_id: string | null
+  rider_name: string | null
+  delivery_stage: string | null
+  delivery_note: string | null
+  driver: DriverPosition | null
   total_usd_cents: number
   total_bs_cents: number
   items: { name: string; quantity: number; options: string[]; note: string | null }[]
@@ -61,7 +66,8 @@ function nextActions(o: PanelOrder): [string, string][] {
   }
 }
 
-export default function OrdersBoard({ slug, role }: { slug: string; role: Role }) {
+/** `dispatch`: el plan incluye asignar motorizados y seguirlos. */
+export default function OrdersBoard({ slug, role, dispatch }: { slug: string; role: Role; dispatch: boolean }) {
   const [manual, setManual] = useState(false)
   const [created, setCreated] = useState<number | null>(null)
   const [orders, setOrders] = useState<PanelOrder[] | null>(null)
@@ -106,12 +112,16 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
     }
   }, [slug, notify])
 
-  const [riders, setRiders] = useState<Record<string, DriverPosition>>({})
+  const [battery, setBattery] = useState<Record<string, number | null>>({})
   const [riding, setRiding] = useState<PanelOrder | null>(null)
 
   const live = useLiveEvents(slug, (event) => {
-    if (event.type === 'driver.location_updated')
-      setRiders((prev) => ({ ...prev, [String(event.order_id)]: event.driver as DriverPosition }))
+    if (event.type === 'driver.location_updated') {
+      const id = String(event.order_id)
+      setOrders((prev) => prev?.map((o) => (o.id === id ? { ...o, driver: event.driver as DriverPosition } : o)) ?? null)
+      setBattery((prev) => ({ ...prev, [id]: (event.battery as number | null) ?? null }))
+      return
+    }
     if (event.type === 'order.new' || event.type === 'order.paid') notify(typeof event.number === 'number' ? [event.number] : [])
     if (event.type.startsWith('order.') || event.type === 'hello') load()
   })
@@ -197,7 +207,7 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
               </h3>
               {list.length === 0 && <p className="col-empty">{col.empty}</p>}
               {list.map((o) => (
-                <OrderCard key={o.id} order={o} now={now} role={role} onMove={(s) => move(o, s)} onRider={() => setRiding(o)} />
+                <OrderCard key={o.id} order={o} now={now} role={role} battery={battery[o.id]} onMove={(s) => move(o, s)} onRider={dispatch ? () => setRiding(o) : undefined} />
               ))}
             </div>
           )
@@ -212,6 +222,7 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
               <li key={o.id}>
                 #{o.number} · {o.customer_name} · {usd(o.total_usd_cents)} ·{' '}
                 {o.status === 'cancelled' ? 'Cancelado' : 'Entregado'}
+                {o.delivery_note && ` · ${o.delivery_note}`}
               </li>
             ))}
           </ul>
@@ -221,7 +232,7 @@ export default function OrdersBoard({ slug, role }: { slug: string; role: Role }
         <DriverDialog
           slug={slug}
           order={orders?.find((o) => o.id === riding.id) ?? riding}
-          position={riders[riding.id] ?? null}
+          position={orders?.find((o) => o.id === riding.id)?.driver ?? null}
           onClose={() => setRiding(null)}
         />
       )}
@@ -250,14 +261,16 @@ function OrderCard({
   order: o,
   now,
   role,
+  battery,
   onMove,
   onRider,
 }: {
   order: PanelOrder
   now: number
   role: Role
+  battery?: number | null
   onMove: (s: string) => void
-  onRider: () => void
+  onRider?: () => void
 }) {
   // La cocina solo pasa a «En preparación» y «Listo»; la entrega y la cancelación son de caja.
   const actions = nextActions(o).filter(([s]) => !isKitchen(role) || s === 'preparing' || s === 'ready')
@@ -307,6 +320,7 @@ function OrderCard({
           </>
         )}
       </p>
+      {o.fulfillment === 'delivery' && (o.rider_name || o.driver || o.delivery_stage) && <RiderLine order={o} battery={battery} />}
       <footer>
         <span>
           <b className="order-total">{usd(o.total_usd_cents)}</b> <small>{bs(o.total_bs_cents)}</small>
@@ -322,7 +336,7 @@ function OrderCard({
               Cancelar
             </button>
           )}
-          {o.map_url && !isKitchen(role) && ['preparing', 'ready', 'on_the_way'].includes(o.status) && (
+          {onRider && o.fulfillment === 'delivery' && !isKitchen(role) && ['preparing', 'ready', 'on_the_way'].includes(o.status) && (
             <button className="btn btn-outline small" onClick={onRider}>
               Motorizado
             </button>
@@ -335,6 +349,33 @@ function OrderCard({
         </span>
       </footer>
     </article>
+  )
+}
+
+const LIVE_MS = 60_000
+const STAGES: Record<string, string> = {
+  at_store: 'esperando en el local',
+  picked_up: 'ya lo recogió',
+  on_the_way: 'en camino',
+  arriving: 'afuera del cliente',
+}
+
+/** Quién lo lleva, en qué va y si su GPS está transmitiendo. */
+function RiderLine({ order: o, battery }: { order: PanelOrder; battery?: number | null }) {
+  // Se recalcula con cada aviso y en cada consulta de respaldo del tablero.
+  const age = o.driver ? Date.now() - new Date(o.driver.updated_at).getTime() : null
+  const live = age != null && age < LIVE_MS
+  const gps =
+    age == null ? 'GPS apagado' : live ? 'GPS en vivo' : `Sin GPS desde hace ${Math.max(1, Math.round(age / 60_000))} min`
+  return (
+    <p className={`rider-line ${live ? 'is-live' : ''}`}>
+      <i aria-hidden="true" />
+      <span>
+        <b>{o.rider_name ?? 'Motorizado'}</b>
+        {o.delivery_stage && STAGES[o.delivery_stage] ? `, ${STAGES[o.delivery_stage]}` : ''} · {gps}
+        {live && battery != null && battery <= 20 && ` · Batería ${battery} %`}
+      </span>
+    </p>
   )
 }
 

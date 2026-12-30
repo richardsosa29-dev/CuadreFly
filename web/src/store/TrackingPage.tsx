@@ -44,6 +44,8 @@ export type OrderView = {
   payment_label: string
   whatsapp_url: string | null
   payment: PaymentInfo | null
+  delivery_stage: string | null
+  delivery_pin: string | null
   map: OrderMap | null
 }
 
@@ -92,7 +94,8 @@ export default function TrackingPage() {
   }, [load])
 
   // Entre una consulta y otra, la moto llega por el canal en vivo del pedido.
-  useOrderLive(slug, orderId, Boolean(order?.map), (event) => {
+  const open = order != null && !['delivered', 'cancelled'].includes(order.status)
+  useOrderLive(slug, orderId, open && order.fulfillment === 'delivery', (event) => {
     if (event.type === 'driver.location_updated') {
       setOrder((o) => (o?.map ? { ...o, map: { ...o.map, driver: event.driver as DriverPosition } } : o))
     } else if (event.type.startsWith('order.')) load()
@@ -123,13 +126,14 @@ export default function TrackingPage() {
   const cancelled = order.status === 'cancelled'
   // En delivery, «listo» todavía no ha salido: se sigue mostrando en preparación.
   const rank = order.fulfillment === 'delivery' && order.status === 'ready' ? 1 : (RANK[order.status] ?? 0)
+  const outside = order.delivery_stage === 'arriving'
   const storePhone = data.store.whatsapp
 
   return (
     <>
       <PageHeader title={`Pedido #${order.number}`} back={base || '/'} />
       <main className="store-body">
-        {justPlaced && order.channel === 'whatsapp' && order.whatsapp_url && (
+        {justPlaced && order.status === 'new' && order.channel === 'whatsapp' && order.whatsapp_url && (
           <section className="wa-step" aria-labelledby="wa-step-title">
             <h2 id="wa-step-title">Último paso: envíalo por WhatsApp</h2>
             <p>
@@ -158,7 +162,7 @@ export default function TrackingPage() {
           {!cancelled && (
             <div className="track-head">
               <small>{order.fulfillment === 'delivery' ? `Delivery a ${order.zone_name}` : 'Pick-up'} · {order.when_label}</small>
-              <strong>{steps(order.fulfillment)[rank]?.[1]}</strong>
+              <strong>{outside ? 'Tu pedido está afuera' : steps(order.fulfillment)[rank]?.[1]}</strong>
               <span className="track-bar" aria-hidden="true">
                 <span style={{ width: `${((rank + 1) / steps(order.fulfillment).length) * 100}%` }} />
               </span>
@@ -184,12 +188,21 @@ export default function TrackingPage() {
           )}
         </section>
 
+        {order.delivery_pin && (
+          <section className="card-section track-pin">
+            <h2>Tu código de entrega</h2>
+            <p>Dáselo al motorizado cuando tengas el pedido en la mano.</p>
+            <strong aria-label={order.delivery_pin.split('').join(' ')}>{order.delivery_pin}</strong>
+          </section>
+        )}
+
         {order.map && (
           <section className="card-section" aria-label="Mapa de la entrega">
             <RideMap
               map={order.map}
               store={{ name: data.store.name, color: data.store.brand_color, logo: data.store.logo_url }}
               onTheWay={order.status === 'on_the_way'}
+              outside={outside}
               forCustomer
             />
           </section>

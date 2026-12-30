@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../lib/api'
 import type { CartLine } from '../lib/cart'
+import CashTendered, { isCash, tendered } from '../lib/CashTendered'
 import DropoffPicker from '../lib/DropoffPicker'
 import { bs, usd } from '../lib/format'
 import type { LatLng } from '../lib/geo'
@@ -49,6 +50,7 @@ export default function ManualOrder({
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [method, setMethod] = useState<Method>('efectivo_usd')
+  const [cash, setCash] = useState('')
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -164,6 +166,7 @@ export default function ManualOrder({
     if (fulfillment === 'delivery' && byMap && (loading || !quote)) return 'Estamos calculando el delivery. Intenta en un momento.'
     if (fulfillment === 'delivery' && !byMap && !zoneId) return 'Elige la zona del delivery.'
     if (fulfillment === 'delivery' && !address.trim()) return 'Escribe la dirección de entrega.'
+    if (Number.isNaN(tendered(method, fulfillment === 'delivery', cash))) return 'Revisa con cuánto paga: escribe un monto como 20,00.'
     if (problems.length) return problems[0].message
     return null
   }
@@ -189,6 +192,7 @@ export default function ManualOrder({
           items: draftItems(lines),
           customer: { name, phone },
           payment_method: method,
+          cash_tendered_cents: tendered(method, fulfillment === 'delivery', cash) || null,
           notes: notes.trim() || null,
         }),
       })
@@ -398,11 +402,14 @@ export default function ManualOrder({
               </div>
               <div className="seg seg-wrap" role="group" aria-label="Forma de pago">
                 {METHODS.map(([k, label]) => (
-                  <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)}>
+                  <button key={k} type="button" aria-pressed={method === k} onClick={() => { setMethod(k); setCash('') }}>
                     {label}
                   </button>
                 ))}
               </div>
+              {fulfillment === 'delivery' && isCash(method) && (
+                <CashTendered method={method} label="¿Con cuánto paga?" value={cash} onChange={setCash} />
+              )}
               <label className="field">
                 <span>Nota para la cocina (opcional)</span>
                 <input value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="Ej.: sin cebolla, retira a las 8" />

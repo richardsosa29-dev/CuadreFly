@@ -4,8 +4,9 @@
  *   owner / manager / superadmin: todo
  *   cashier: pedidos (incluido cancelar), pagos y marcar agotados
  *   kitchen: preparar pedidos y marcar agotados
+ *   rider: no entra al panel; ve sus entregas en /moto (web/src/rider)
  */
-export type Role = 'owner' | 'manager' | 'cashier' | 'kitchen' | 'superadmin'
+export type Role = 'owner' | 'manager' | 'cashier' | 'kitchen' | 'rider' | 'superadmin'
 
 export const isManager = (role: Role) => role === 'owner' || role === 'manager' || role === 'superadmin'
 export const canSeePayments = (role: Role) => isManager(role) || role === 'cashier'
@@ -17,5 +18,6 @@ export const ROLE_LABELS: Record<Role, string> = {
   manager: 'Gerente',
   cashier: 'Caja',
   kitchen: 'Cocina',
+  rider: 'Motorizado',
   superadmin: 'Soporte CuadreFly',
 }

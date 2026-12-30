@@ -25,6 +25,7 @@ const ROLE_HINTS: Record<StaffRole, string> = {
   manager: 'Todo menos agregar dueños o gerentes.',
   cashier: 'Pedidos (también el pedido manual y cancelar), pagos y agotados.',
   kitchen: 'Ve los pedidos, los prepara y marca platos agotados.',
+  rider: 'No entra al panel. En su teléfono ve solo las entregas que le asignes, con la ruta y qué cobrar.',
 }
 
 /** «Equipo»: quién entra al panel de la tienda y con qué puesto. La API aplica las mismas reglas. */
@@ -81,7 +82,9 @@ export default function TeamSettings({ slug, role, storeName }: { slug: string; 
               email: res.member.email,
               password: res.temp_password,
               title: `${res.member.full_name} ya está en el equipo`,
-              intro: `Pásale su correo y esta contraseña temporal. Entra en el panel de CuadreFly y al primer ingreso tendrá que cambiarla.`,
+              intro: `Pásale su correo y esta contraseña temporal. Entra en ${
+                res.member.role === 'rider' ? `${window.location.host}/moto desde su teléfono` : 'el panel de CuadreFly'
+              } y al primer ingreso tendrá que cambiarla.`,
             })
           } else {
             setNote({
@@ -120,7 +123,7 @@ export default function TeamSettings({ slug, role, storeName }: { slug: string; 
           ))}
         </ul>
         {role === 'manager' && (
-          <p className="hint">Como gerente puedes agregar y cambiar a caja y cocina. Los dueños y gerentes los maneja el dueño.</p>
+          <p className="hint">Como gerente puedes agregar y cambiar a caja, cocina y motorizados. Los dueños y gerentes los maneja el dueño.</p>
         )}
       </section>
 

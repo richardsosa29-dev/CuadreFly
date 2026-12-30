@@ -2853,3 +2853,74 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Entrega: efectivo, código y motorizado */
+
+.cash-tendered {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cash-tendered input {
+  flex: 1;
+  min-width: 0;
+}
+
+.track-pin p {
+  margin: 0;
+}
+
+.track-pin strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 2.5rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+  line-height: 1.1;
+}
+
+.driver-block {
+  display: grid;
+  gap: 10px;
+}
+
+.driver-block h3,
+.driver-block p {
+  margin: 0;
+}
+
+.driver-team {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.driver-team .choice {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.rider-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.rider-line i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--field-border, #85807a);
+}
+
+.rider-line.is-live i {
+  background: var(--ok, #138a4f);
+}

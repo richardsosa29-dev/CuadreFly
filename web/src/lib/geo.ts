@@ -44,3 +44,32 @@ export function distanceKm(a: LatLng, b: LatLng): number {
   const y = (b.lat - a.lat) * rad
   return 6371 * Math.hypot(x, y)
 }
+
+/**
+ * Lo que falta de una ruta desde donde va la moto: se busca el tramo más cercano y se suma de ahí en adelante.
+ * El tiempo guarda la proporción que dio el proveedor de rutas para el recorrido completo.
+ */
+export function remaining(route: Line, at: LatLng, totalKm: number, totalMin: number): { km: number; min: number; line: Line } {
+  const pts = route.coordinates.map(([lng, lat]) => ({ lat, lng }))
+  if (pts.length < 2) return { km: totalKm, min: totalMin, line: route }
+  const kx = Math.cos((at.lat * Math.PI) / 180)
+  let best = { off: Infinity, i: 0, p: pts[0] }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]]
+    const [dx, dy] = [(b.lng - a.lng) * kx, b.lat - a.lat]
+    const size = dx * dx + dy * dy
+    const t = size ? Math.min(1, Math.max(0, ((at.lng - a.lng) * kx * dx + (at.lat - a.lat) * dy) / size)) : 0
+    const p = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }
+    const off = distanceKm(at, p)
+    if (off < best.off) best = { off, i, p }
+  }
+  const length = (ps: LatLng[]) => ps.slice(1).reduce((sum, p, i) => sum + distanceKm(ps[i], p), 0)
+  const rest = [best.p, ...pts.slice(best.i + 1)]
+  const full = length(pts)
+  const left = (full ? (length(rest) * totalKm) / full : 0) + best.off
+  return {
+    km: left,
+    min: totalKm ? Math.max(1, Math.round((left / totalKm) * totalMin)) : totalMin,
+    line: { type: 'LineString', coordinates: [at, ...rest].map((p): [number, number] => [p.lng, p.lat]) },
+  }
+}

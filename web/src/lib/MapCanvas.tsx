@@ -41,6 +41,8 @@ export type MapCanvasProps = {
   radiusKm?: number | null
   /** Al cambiar, la cámara encuadra el local, el pin, la ruta y la moto. */
   fitKey?: string
+  /** El mapa ocupa la pantalla y no hay página que bajar: se mueve con un dedo. */
+  oneFinger?: boolean
   onError?: () => void
 }
 
@@ -77,7 +79,7 @@ export default function MapCanvas(props: MapCanvasProps) {
         maxZoom: 18,
         attributionControl: false,
         // En el teléfono, un dedo sigue bajando la página; el mapa se mueve con dos.
-        cooperativeGestures: true,
+        cooperativeGestures: !latest.current.oneFinger,
         dragRotate: false,
         pitchWithRotate: false,
         locale: SPANISH,
@@ -280,7 +282,7 @@ export default function MapCanvas(props: MapCanvasProps) {
     ]
     if (!all.length) return
     const bounds = all.reduce((b, c) => b.extend(c), new LngLatBounds(all[0], all[0]))
-    m.fitBounds(bounds, { padding: { top: 64, bottom: 36, left: 40, right: 48 }, maxZoom: 15.5, duration: first || reduced() ? 0 : 600 })
+    m.fitBounds(bounds, { padding: { top: props.oneFinger ? 140 : 64, bottom: 36, left: 40, right: 48 }, maxZoom: 15.5, duration: first || reduced() ? 0 : 600 })
   }, [props.fitKey, props.route])
 
   return <div ref={box} className="map-canvas" role="region" aria-label={props.label} />

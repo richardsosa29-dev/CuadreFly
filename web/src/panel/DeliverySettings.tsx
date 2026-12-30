@@ -20,6 +20,7 @@ type Delivery = {
   schedule_days_ahead: number
   whatsapp: string | null
   address: string | null
+  delivery_pin_enabled: boolean
   zones: Zone[]
   hours: Hours[]
   notes?: string[]
@@ -54,6 +55,7 @@ function toDraft(d: Delivery): Draft {
     schedule_days_ahead: d.schedule_days_ahead,
     whatsapp: d.whatsapp ?? '',
     address: d.address ?? '',
+    delivery_pin_enabled: d.delivery_pin_enabled,
     minOrder: money(d.min_order_usd_cents || null),
     freeFrom: money(d.free_delivery_from_usd_cents),
     zones: d.zones.map((z) => ({
@@ -98,6 +100,7 @@ function toPayload(d: Draft): { payload?: Omit<Delivery, 'notes'>; problem?: str
       schedule_days_ahead: Number(d.schedule_days_ahead),
       whatsapp: d.whatsapp?.trim() || null,
       address: d.address?.trim() || null,
+      delivery_pin_enabled: d.delivery_pin_enabled,
       min_order_usd_cents: minOrder ?? 0,
       free_delivery_from_usd_cents: freeFrom,
       zones,
@@ -339,6 +342,14 @@ export default function DeliverySettings({ slug, plan, storeName }: { slug: stri
                   </span>
                 </label>
               </div>
+              {includes(plan, 'gps') && (
+                <Toggle
+                  checked={draft.delivery_pin_enabled}
+                  onChange={(v) => set('delivery_pin_enabled', v)}
+                  label="Pedir un código al entregar"
+                  hint="El cliente ve un código de 4 dígitos en su pedido y se lo da al motorizado al recibir. No aplica a los pedidos que carga la caja."
+                />
+              )}
             </>
           )}
         </section>

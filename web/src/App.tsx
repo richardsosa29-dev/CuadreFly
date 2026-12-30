@@ -5,8 +5,8 @@ import Landing from './landing/Landing'
 import PanelApp from './panel/PanelApp'
 import StoreApp from './store/StoreApp'
 
-// La página del motorizado: se abre con el enlace que le manda la caja.
-const DriverPage = lazy(() => import('./driver/DriverPage'))
+// Modo motorizado: con el enlace de un pedido o con la cuenta del equipo.
+const RiderApp = lazy(() => import('./rider/RiderApp'))
 
 // «tiendas» es el destino del CNAME de los dominios propios (docs/DESPLIEGUE.md §9).
 const RESERVED = new Set(['www', 'app', 'panel', 'admin', 'api', 'tiendas'])
@@ -114,7 +114,7 @@ export default function App() {
         path="/moto"
         element={
           <Suspense fallback={<div className="host-loading" aria-busy="true" />}>
-            <DriverPage />
+            <RiderApp />
           </Suspense>
         }
       />
