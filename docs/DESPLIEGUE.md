@@ -7,7 +7,7 @@ cliente ─HTTPS─> Cloudflare ─túnel─> tunel (cloudflared) ─> web (ngin
                                                                                         backup ─> ./backups
 ```
 
-Archivos: `docker-compose.prod.yml`, `.env.prod.example`, `web/Dockerfile`, `web/nginx.conf`, `deploy/backup.sh`.
+Archivos: `docker-compose.prod.yml`, `.env.prod.example`, `web/Dockerfile`, `web/nginx.conf`, `deploy/backup.sh`, `deploy/rutas.sh`.
 
 ## 1. Lo que necesitas
 
@@ -212,11 +212,49 @@ Después de la contraseña, el panel pide un código de 6 números que llega por
 ## 12. Delivery por GPS: rutas y mapa
 
 El motor funciona sin configurar nada, pero sin proveedor de rutas **estima** la distancia (línea recta × 1,35).
-Para cobrar por calles reales elige uno:
+Para cobrar por calles reales, usa el servidor de rutas propio (OSRM), que ya viene preparado y no cobra por consulta.
 
-- **Tu propio OSRM** (`ROUTING_API_URL`): sin costo por consulta, pero ocupa memoria en el servidor. Se prepara con
-  el mapa de Venezuela de Geofabrik (`osrm-extract`, `osrm-partition`, `osrm-customize` y `osrm-routed --algorithm mld`).
-- **Mapbox** (`MAPBOX_TOKEN`): sin instalar nada; revisa su precio por consulta. Si están los dos, gana Mapbox.
+### Encenderlo
+
+1. En `.env.prod` deja estas dos líneas (quita el `#`):
+
+   ```
+   COMPOSE_PROFILES=rutas
+   ROUTING_API_URL=http://osrm:5000
+   ```
+
+2. Una sola vez, crea un archivo de intercambio de 4 GB. Sin él, un servidor de 4 GB no alcanza para preparar el mapa:
+
+   ```bash
+   sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+
+3. Descarga y prepara el mapa de Venezuela, y reinicia la API para que lo use:
+
+   ```bash
+   sh deploy/rutas.sh
+   cf up -d
+   ```
+
+Descarga 129 MB y ocupa unos 900 MB de disco (el doble mientras se actualiza). Preparar tarda unos minutos y usa hasta
+2,8 GB entre memoria e intercambio; después el servidor ocupa unos 600 MB. Hazlo a una hora tranquila. No abre puertos: solo lo consulta la API.
+
+Para comprobarlo, el panel (Entrega → «Delivery por GPS») debe decir «por calles» al tocar el mapa, no «distancia estimada».
+
+### Actualizar las calles
+
+Repite `sh deploy/rutas.sh` cada uno o dos meses. El mapa anterior sigue atendiendo hasta que el nuevo está listo; el cambio
+tarda unos segundos, y en ese momento la tienda estima la distancia. Si la descarga o la preparación falla, no cambia nada.
+
+OSRM calcula para carro y sin tráfico: en hora pico la moto puede tardar más. Compénsalo con el costo por minuto.
+
+### Alternativa: Mapbox
+
+Con `MAPBOX_TOKEN` no hace falta el servidor propio; revisa su precio por consulta. Si están los dos, gana Mapbox.
+
+### Lo que hay que saber
 
 No uses `router.project-osrm.org` en producción: es un servidor de demostración y puede cortarte. Si el proveedor falla,
 la tienda sigue vendiendo con la distancia estimada y vuelve a intentar al minuto.

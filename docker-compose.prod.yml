@@ -101,6 +101,51 @@ services:
     depends_on:
       - api
 
+  # Rutas por calles para el delivery por GPS (opcional: COMPOSE_PROFILES=rutas en .env.prod).
+  # El mapa de Venezuela lo descarga y prepara deploy/rutas.sh. Sin puertos: solo lo consulta la API.
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    profiles: ["rutas"]
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - |
+        until [ -f /data/actual/listo ]; do echo "Falta el mapa: sh deploy/rutas.sh"; sleep 15; done
+        exec osrm-routed --algorithm mld /data/actual/venezuela.osrm
+    volumes:
+      - rutas:/data
+    healthcheck:
+      # La imagen no trae curl: basta con que el puerto responda.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5000"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Pasos de deploy/rutas.sh; no arrancan solos.
+  rutas-descarga:
+    image: alpine:3.21
+    profiles: ["rutas-preparar"]
+    environment:
+      MAPA_URL: ${MAPA_URL:-https://download.geofabrik.de/south-america/venezuela/venezuela-latest.osm.pbf}
+    volumes:
+      - rutas:/data
+      - ./deploy/rutas-descarga.sh:/paso.sh:ro
+    entrypoint: ["sh", "/paso.sh"]
+
+  rutas-prepara:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    profiles: ["rutas-preparar"]
+    # Tope para no quitarle memoria a la base de datos ni a la API mientras se prepara. En la prueba
+    # llegó a unos 2,8 GB: lo que pasa de 2 GB va a la memoria de intercambio (swap) del servidor.
+    mem_limit: 2g
+    memswap_limit: 4g
+    cpus: 2
+    volumes:
+      - rutas:/data
+      - ./deploy/rutas-prepara.sh:/paso.sh:ro
+    entrypoint: ["sh", "/paso.sh"]
+
   # Túnel de Cloudflare con nombre (necesita cuenta): el token sale del panel de Cloudflare.
   tunel:
     image: cloudflare/cloudflared:2025.11.1
@@ -133,3 +178,4 @@ services:
 volumes:
   pgdata:
   media:
+  rutas:
